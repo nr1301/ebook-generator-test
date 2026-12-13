@@ -1917,6 +1917,7 @@ async function saveProject() {
       await writeHandle(text);
       fileWritable = true;
       S.dirty = S.unsaved = false;
+      noteRecent(saveHandle);
       setStatus(`저장했습니다 — ${saveHandle.name} (${new Date().toTimeString().slice(0, 5)})`, "ok");
       return true;
     } catch (e) {
@@ -1939,7 +1940,24 @@ async function openProject() {
     if (e && e.name === "AbortError") return;
     $("#in-open").click(); return;
   }
-  if (openProjectText(await (await h.getFile()).text())) saveHandle = h;
+  if (openProjectText(await (await h.getFile()).text())) { saveHandle = h; noteRecent(h); }
+}
+/* 첫 화면 「최근 파일」 — 기억해 둔 파일을 고르기 창 없이 연다. 반환 = 열었는지 */
+async function openHandle(h) {
+  let text;
+  try { text = await (await h.getFile()).text(); }
+  catch (e) {
+    toast(e && e.name === "NotFoundError" ? `「${h.name}」 파일을 찾지 못했습니다. 옮기거나 지웠다면 「다른 파일 열기」로 고르세요` : `「${h.name}」 파일을 열지 못했습니다 — ${e && e.message ? e.message : e}`, true);
+    return false;
+  }
+  if (!openProjectText(text)) return false;
+  saveHandle = h; fileWritable = false; noteRecent(h);
+  return true;
+}
+/* 저장·열기 때마다 첫 화면의 최근 파일 목록을 갱신 (start.js 가 없으면 아무 일 없음) */
+function noteRecent(h) {
+  if (!h || !window.EbookStart) return;
+  window.EbookStart.remember(h, { title: S.book.title, bookId: S.book.bookId, profileName: S.profile.name || S.profile.profileId, pageCount: S.book.pageCount, savedAt: nowIso() });
 }
 /* 14 — 열지 못할 때 원인과 해결 방법을 알려 준다. 실패해도 지금 작업은 그대로 둔다 */
 function openProjectText(t) {
@@ -1963,6 +1981,7 @@ function openProjectText(t) {
   }
   renderAll();
   setStatus("열기 완료 — 「지면 폴더 불러오기」로 지면 이미지를 다시 붙이세요", "ok");
+  if (window.EbookStart) window.EbookStart.close();   // 첫 화면에서 열었으면 닫는다
   return true;
 }
 /* schema 파일 구성 그대로 내보내기: book.json + pages/{index}.json + profiles/{id}.json
@@ -2024,6 +2043,15 @@ function makeZip(entries) {
 function autosave() {
   try { localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(serialize())); return true; } catch (e) { return false; }
 }
+/* 첫 화면 카드용 — 임시 저장본을 열지 않고 제목·쪽 수·시각만 읽는다 */
+function peekAutosave() {
+  try {
+    const d = JSON.parse(localStorage.getItem(AUTOSAVE_KEY) || "null");
+    if (!d || !d.book) return null;
+    return { title: d.book.title, bookId: d.book.bookId, pageCount: d.book.pageCount, savedAt: d.savedAt,
+      profileName: d.profile && (d.profile.name || d.profile.profileId), buttons: (d.pages || []).reduce((a, p) => a + (p.objects || []).length, 0) };
+  } catch (_) { return null; }
+}
 function loadAutosave() {
   try {
     const raw = localStorage.getItem(AUTOSAVE_KEY);
@@ -2046,6 +2074,7 @@ setInterval(async () => {
     try {
       await writeHandle(JSON.stringify(serialize(), null, 2));
       S.unsaved = false;
+      noteRecent(saveHandle);
       setStatus(`자동 저장됨 — ${saveHandle.name} (${hhmm})`, "ok");
       return;
     } catch (e) {
@@ -2131,7 +2160,7 @@ function openPreview() {
 
 /* ---------------------------------------------------------------- 배선 */
 function bind() {
-  $("#btn-new").onclick = () => window.EbookWizard.open();   // 2.4 — wizard.js
+  $("#btn-new").onclick = () => window.EbookStart ? window.EbookStart.open() : window.EbookWizard.open();   // 첫 화면(start.js), 없으면 마법사
   $("#btn-save").onclick = saveProject;
   $("#btn-preview").onclick = openPreview;
   $("#btn-export").onclick = exportSchemaFiles;
@@ -2294,7 +2323,8 @@ function init() {
   bind();
   renderAll();
   setupPageDrops();
-  if (!restored && window.EbookWizard) window.EbookWizard.open({ first: true });   // 처음 여는 사람은 마법사부터
+  if (window.EbookStart) window.EbookStart.open({ launch: true });                 // 열 때마다 첫 화면 (2026-12-13)
+  else if (!restored && window.EbookWizard) window.EbookWizard.open({ first: true });   // start.js 가 없으면 예전처럼 마법사부터
 }
 document.addEventListener("DOMContentLoaded", init);
 
@@ -2304,6 +2334,7 @@ window.__ebookCore = {
   measureObj: (o, i) => measureObj(o, i), occupiedRects: (i, ex) => occupiedRects(i, ex), pageAspect: i => pageAspect(i), btnDef0: id => btnDef(id),
   hasWork: () => Object.values(S.pages).some(p => p.objects.length),
   newProject, applyPipeline, goToPage, renderAll, setStatus, saveProject, openProject, autosave,
+  openHandle: h => openHandle(h), peekAutosave, draftFromFolder: fs => draftFromFolder(fs),
   escapeHtml, iconSvg, thm, btnDef: id => btnDef(id),
   onEdit: f => editListeners.push(f), spreadPages, findPageOf, toast,
   /* AI 자동 배치(ai-place.js) */

@@ -11,7 +11,7 @@ await p.goto(pageUrl("index.html"));
 
 // ---- 준비: 40쪽(12–51) 프로젝트, 16쪽에 「탐구 활동지」 버튼 + CMS 코드만
 const r = await p.evaluate(async () => {
-  document.querySelectorAll(".wiz-back").forEach(x => x.remove());
+  document.querySelectorAll(".wiz-back, .start-back").forEach(x => x.remove());
   const c = window.__ebookCore, E = window.__ebook, S = E.S;
   c.newProject({ title: "CMS 시험", pageCount: 40, offset: 11, bookId: "science2-2026", profile: JSON.parse(JSON.stringify(window.DEFAULT_PROFILE)) });
   c.goToPage(5); c.renderAll();

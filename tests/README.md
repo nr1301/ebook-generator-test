@@ -18,5 +18,6 @@ npm run test:usability   # 사용성
 npm run test:cms         # CMS 코드 먼저 넣기·자동 저장
 npm run test:design      # 확대 중 놓기 좌표, Space 끌기, 도구 줄, 쪽 목록
 npm run test:ai          # AI 자동 배치 (실제 API 는 부르지 않음 — 가짜 응답)
+npm run test:start       # 첫 화면 — PDF·자료 넣기 → 만들기 → 초안, 최근 파일 (시험용 PDF 를 스스로 만듦)
 ```
 스크린샷·임시 파일은 `tests/out/` 에 생깁니다.

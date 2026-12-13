@@ -17,7 +17,9 @@ page.on("pageerror", e => errs.push("pageerror: " + e.message));
 page.on("console", m => { if (m.type() === "error") errs.push("console: " + m.text()); });
 await page.goto(URL);
 
-// 1) 처음 실행 → 마법사. 빈 지면 40장, 첫 쪽 12
+// 1) 처음 실행 → 첫 화면(2026-12-13) → 「빈 지면으로 시작」 → 마법사. 빈 지면 40장, 첫 쪽 12
+await page.waitForSelector(".start-back");
+await page.click(".start [data-act=alt]");
 await page.waitForSelector(".wiz");
 await page.screenshot({ path: path.join(DIR, "s1-wizard.png") });
 await page.click("[data-act=next]");
@@ -27,6 +29,7 @@ await page.click("[data-act=next]");
 await page.fill("#wiz-first", "12"); await page.press("#wiz-first", "Enter");
 await page.click("[data-act=next]");
 await page.waitForSelector(".wiz", { state: "detached" });
+await page.waitForSelector(".start-back", { state: "detached" });   // 만들면 첫 화면도 닫힌다
 
 const label = await page.textContent("#spread-label");
 const note = await page.textContent("#page-size-note");

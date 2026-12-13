@@ -15,7 +15,7 @@ async function open(block) {
   p.on("console", m => m.type() === "error" && !/ai-place\.js|ERR_FAILED/.test(m.text()) && errs.push(m.text()));
   await p.goto(pageUrl("index.html"));
   await p.evaluate(() => {
-    document.querySelectorAll(".wiz-back").forEach(x => x.remove());
+    document.querySelectorAll(".wiz-back, .start-back").forEach(x => x.remove());
     const c = window.__ebookCore;
     c.newProject({ title: "AI 시험", pageCount: 40, offset: 11, bookId: "science2-2026", profile: JSON.parse(JSON.stringify(window.DEFAULT_PROFILE)) });
     window.EbookDraftGuess = undefined;            // 쪽 찾기를 건너뛰어 「쪽번호 없음」으로 남게 한다

@@ -138,6 +138,7 @@ function open(opt) {
   opt = opt || {};
   W = defaults();
   W.first = !!opt.first;
+  W.after = opt.after || null;                         // 만들기 끝난 뒤 부를 일 (첫 화면이 넘겨준다)
   const back = document.createElement("div");
   back.className = "modal-back wiz-back";
   back.innerHTML = `<div class="modal wiz" role="dialog" aria-label="새 프로젝트 만들기"></div>`;
@@ -390,10 +391,10 @@ async function setPdf(file) {
   if (W) render();
 }
 
-async function startConvert() {
+async function startConvert(given) {
   const ing = window.EbookIngest;
-  let root = null;
-  if (ing.canSaveToFolder()) {
+  let root = given === undefined ? null : given;   // 첫 화면은 「만들기」 누를 때 폴더를 미리 받아 넘긴다(누른 순간에만 폴더 창을 열 수 있어서)
+  if (given === undefined && ing.canSaveToFolder()) {
     try { root = await window.showDirectoryPicker({ id: "ebook-pages", mode: "readwrite" }); }
     catch (e) {
       if (e && e.name === "AbortError") return;          // 폴더 고르기를 취소함 → 그대로 머문다
@@ -616,9 +617,34 @@ function create() {
   core.autosave();
   const summary = `${1 + offset}–${n + offset}쪽 ${n}장` + (W.manual ? " · 배경 없음" : attached < n ? ` · 이미지 ${attached}장만 연결` : "");
   const manual = W.manual;
+  const after = W.after;
   close();                                            // 썸네일 URL은 여기서 해제 — 배경은 app 이 본 이미지로 따로 만든다
   core.renderAll();
   core.setStatus("새 프로젝트 준비됨 — " + summary, attached < n && !manual ? "warn" : "ok");
+  if (after) after();
+}
+
+/* 첫 화면에서 바로 — 교과·제목·PDF·지면 저장 폴더를 받아 변환하고, 끝나면 쪽번호·단원 확인(3단계)에서만 멈춘다.
+   root: 미리 고른 폴더(없으면 null = 이번 작업에만 남김). after: 만들기 뒤 할 일(자료로 초안) */
+async function quick(o) {
+  open({ after: o.after });
+  W.quick = true;
+  W.profile = C().clone(o.profile);
+  W.title = o.title; W.title_touched = true;
+  W.step = 2; W.pdf = o.pdf;
+  render();
+  try {
+    W.pdfPages = await window.EbookIngest.pageCountOf(o.pdf);
+    W.range = { first: 1, last: W.pdfPages };
+  } catch (e) {
+    if (!W) return;
+    W.pdf = null; render();
+    toastErr("PDF를 열지 못했습니다. 암호가 걸려 있거나 손상된 파일일 수 있습니다.");
+    return;
+  }
+  if (!W) return;
+  await startConvert(o.root || null);
+  if (W && W.pages.length && W.conv && W.conv.finished && !W.conv.stopped) { W.step = 3; render(); }
 }
 
 function toastErr(msg) {
@@ -629,5 +655,5 @@ function toastErr(msg) {
   setTimeout(() => el.remove(), Math.min(10000, Math.max(3200, String(msg).length * 90)));
 }
 
-window.EbookWizard = { open, close, _analyze: analyze, _findPageNumber: findPageNumber, _findUnitTitle: findUnitTitle };
+window.EbookWizard = { open, close, quick, _analyze: analyze, _findPageNumber: findPageNumber, _findUnitTitle: findUnitTitle };
 })();

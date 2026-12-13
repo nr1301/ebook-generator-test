@@ -9,7 +9,7 @@ const p = await ctx.newPage(); const errs = [];
 p.on("pageerror", e => errs.push(e.message)); p.on("console", m => m.type() === "error" && errs.push(m.text()));
 await p.goto(pageUrl("index.html"));
 await p.evaluate(() => {
-  document.querySelectorAll(".modal-back").forEach(x => x.remove());
+  document.querySelectorAll(".modal-back, .start-back").forEach(x => x.remove());
   const c = window.__ebookCore, E = window.__ebook, S = E.S;
   c.newProject({ title: "중학 과학2", pageCount: 40, offset: 11, bookId: "science2-2026", profile: JSON.parse(JSON.stringify(window.DEFAULT_PROFILE)) });
   c.goToPage(19); c.renderAll();
