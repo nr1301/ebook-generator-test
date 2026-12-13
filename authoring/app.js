@@ -1262,7 +1262,7 @@ async function draftFromFolder(fileList) {
     if (!got) unnamed.forEach(f => ctx.skip(f, "쪽 찾기를 그만두었습니다"));
     else for (const g of got) {
       if (!g.name) ctx.skip(g.file, "쪽을 정하지 않았습니다");
-      else await draftTake(ctx, g.file, g.name, g.file.name, g.box);
+      else await draftTake(ctx, g.file, g.name, g.file.name, g.box, g.ai || null);   // g.ai: 표에서 「AI로 정하기」로 고른 버튼
     }
   }
   await placePlan(ctx, "초안 만들기");
@@ -1273,7 +1273,7 @@ async function placePlan(ctx, label) {
   if (!plan.length) return showDraftResult({ placed: 0, filled: 0, globals: 0, dup: ctx.dup, pages: [], left: ctx.left, ai: 0 }, skipped);
   const order = id => (S.profile.buttons || []).findIndex(b => b.id === id);
   pushUndo(label);
-  const r = { placed: 0, filled: 0, globals: 0, dup: ctx.dup, pages: new Set(), guessed: plan.filter(x => x.src && !x.ai).length, ai: plan.filter(x => x.ai).length, left: ctx.left };
+  const r = { placed: 0, filled: 0, globals: 0, dup: ctx.dup, pages: new Set(), guessed: plan.filter(x => x.src && !aiMarked(x.ai)).length, ai: plan.filter(x => aiMarked(x.ai)).length, left: ctx.left };
   const fresh = {}, hints = [];
   plan.sort((a, b) => a.idx - b.idx || order(a.bid) - order(b.bid));
   plan.forEach(({ f, p, idx, bid, vname, src, box, ai }) => {
@@ -1290,7 +1290,7 @@ async function placePlan(ctx, label) {
       if (l && l.asset && l.asset.path) { skipped.push([f.name, `${page.printedPage}쪽 공통 버튼에 이미 다른 자료가 있습니다`]); return; }
       S.assetFiles[path] = f;
       gSetLink(idx, gb.id, { asset: keepCms(l && l.asset, asset), hidden: null });
-      if (ai) aiMark(idx, "g:" + gb.id, ai, f.name);
+      if (aiMarked(ai)) aiMark(idx, "g:" + gb.id, ai, f.name);
       r.globals++; r.pages.add(idx); return;
     }
     // 같은 파일이 이미 붙어 있으면 건너뜀 (다시 돌려도 안전하게)
@@ -1299,13 +1299,13 @@ async function placePlan(ctx, label) {
     const empty = page.objects.find(o => o.buttonId === bid && !(o.asset && o.asset.path));
     if (empty) {
       empty.asset = keepCms(empty.asset, asset); empty.label = label;
-      if (ai) aiMark(idx, empty.id, ai, f.name);
+      if (aiMarked(ai)) aiMark(idx, empty.id, ai, f.name);
       r.filled++; r.pages.add(idx); return;
     }
     // ③ 새 버튼
     const d = btnDef(bid) || {};
     const o = makeObject(bid, 0.07, 0.08, { label, assetKind: d.assetKind || "etc", asset });
-    if (ai) aiMark(idx, o.id, ai, f.name);
+    if (aiMarked(ai)) aiMark(idx, o.id, ai, f.name);
     (fresh[idx] = fresh[idx] || []).push(o);
     hints.push({ o, idx, file: f, box: box || null });
   });
@@ -1349,6 +1349,8 @@ async function placePlan(ctx, label) {
    AI 가 붙인 버튼은 page.authoring.ai[객체 id | "g:"+전역id] = { reason, confidence, file, model } 로 표시해 둔다.
    사람이 「채택」하면 표시를 지운다. 표시가 남아 있으면 검증 오류 → 배포용 내보내기가 막힌다.
    (authoring 은 스키마에서 additionalProperties: true — 스키마 변경 없음. 내보낼 때는 뺀다) */
+/* ai.mark === false — AI 가 골랐지만 쪽 찾기 표에서 사람이 고쳐 확정한 것: 버튼만 쓰고 AI 표시(채택 대기)는 달지 않는다 */
+function aiMarked(ai) { return !!ai && ai.mark !== false; }
 function aiMark(idx, key, ai, fileName) {
   const a = (S.pages[idx].authoring = S.pages[idx].authoring || {});
   a.ai = a.ai || {};

@@ -74,7 +74,30 @@ function review(rows, pages, info) {
     back.className = "modal-back";
     const K = G().KINDS;
     const pageOpts = sel => `<option value="">— 빼기</option>` + pages.map(p => `<option value="${p.printed}"${p.printed === sel ? " selected" : ""}>${p.printed}쪽</option>`).join("");
-    const kindOpts = sel => Object.entries(K).map(([k, [, l]]) => `<option value="${k}"${k === sel ? " selected" : ""}>${esc(l)}</option>`).join("");
+    const btnOf = bid => (C().S.profile.buttons || []).find(b => b.id === bid);
+    const kindOpts = (sel, r) => (r.ai ? `<option value="ai:${esc(r.ai.bid)}"${sel === "ai:" + r.ai.bid ? " selected" : ""}>${esc((btnOf(r.ai.bid) || {}).label || r.ai.bid)} (AI)</option>` : "")
+      + Object.entries(K).map(([k, [, l]]) => `<option value="${k}"${k === sel ? " selected" : ""}>${esc(l)}</option>`).join("");
+    /* AI로 정하기 — 쪽을 정해야 하는 것 + 근거가 약한 것(conf low: 대조 점수가 거의 0 이어도 첫 쪽이 잡힌다)만 보낸다. 링크 묶음 제외.
+       고른 결과는 표에 채우기만 하고, 붙이는 건 「이대로 초안 만들기」 */
+    const aiTargets = () => rows.filter(r => (must(r) || r.conf === "low") && !r.touched && !isLink(r) && !r.aiTried);
+    let aiBusy = false;
+    async function aiFill() {
+      const A = window.EbookAI, list = aiTargets();
+      if (!A || !list.length || aiBusy) return;
+      aiBusy = true; draw();
+      let res = null;
+      try { res = await A.suggest(list.map(r => r.file)); } finally { aiBusy = false; }
+      if (res) {
+        const byFile = new Map(list.map(r => [r.file, r]));
+        res.items.forEach(it => {
+          const r = byFile.get(it.file); if (!r) return;
+          Object.assign(r, { page: it.printed, kind: "ai:" + it.bid, conf: it.confidence === "high" ? "mid" : "low", cands: [], why: "AI: " + (it.reason || ""), aiTried: true,
+            ai: { bid: it.bid, reason: it.reason, confidence: it.confidence, model: it.model } });
+        });
+        res.skipped.forEach(([name, why]) => { const r = list.find(x => x.file.name === name); if (r) { r.why = r.page == null ? why : `${r.why} · ${why}`; r.aiTried = !res.fatal; } });
+      }
+      draw();
+    }
     const CONF = { high: "확실함", mid: "봐 주세요", low: "봐 주세요" };
     let showAll = false, openLinks = false;
     const isLink = r => r.kind === "smart-ppt" && must(r) && !r.touched;
@@ -83,7 +106,7 @@ function review(rows, pages, info) {
       <div class="modal gs">
         <h3>쪽을 찾았습니다 — 애매한 것만 봐 주세요</h3>
         <p class="gs-sum"></p>
-        <label class="gs-all"><input type="checkbox"> 확실한 것도 보기</label>
+        <div class="gs-tools"><label class="gs-all"><input type="checkbox"> 확실한 것도 보기</label><button class="t gs-ai" data-ai hidden></button></div>
         <div class="gs-tbl"><table><thead><tr><th></th><th>파일</th><th>쪽</th><th>후보</th><th>종류</th><th>근거</th></tr></thead><tbody></tbody></table></div>
         <p class="muted gs-note"></p>
         <div class="foot"><button class="t" data-cancel>취소</button><button class="t primary" data-ok>이대로 초안 만들기</button></div>
@@ -97,6 +120,13 @@ function review(rows, pages, info) {
     function draw() {
       const nm = rows.filter(must).length, nc = rows.filter(check).length, nh = rows.length - nm - nc;
       $(".gs-sum", back).innerHTML = `<b>${rows.length}개</b> 중 확실함 <b>${nh}</b> · 봐 주세요 <b class="w">${nc}</b> · 쪽을 정해 주세요 <b class="b">${nm}</b>`;
+      const ab = $("[data-ai]", back), na = aiTargets().length;
+      ab.hidden = !window.EbookAI || (!na && !aiBusy);
+      ab.disabled = aiBusy;
+      ab.textContent = aiBusy ? "AI 가 고르는 중…" : `✦ AI로 정하기 (${na}개)`;
+      ab.title = window.EbookAI && window.EbookAI.enabled()
+        ? "쪽을 정해야 하거나 근거가 약한 파일의 이름·파일 안 글자와 지면 글자를 AI 에 보내 쪽과 종류를 고릅니다. 그림은 보내지 않습니다. 고른 결과는 이 표에 채워지고, 확인한 뒤 「이대로 초안 만들기」를 누르면 붙습니다"
+        : "AI 자동 배치가 꺼져 있습니다 — 눌러서 설정을 엽니다";
       /* 순서: 쪽을 정해야 하는 것(링크 제외) → 봐 주세요 → (확실함) → 링크 묶음(접힘, 차시 순) */
       const rank = r => must(r) ? 0 : check(r) ? 1 : 2;
       const list = rows.filter(r => !isLink(r) && (showAll || must(r) || check(r) || r.touched))
@@ -105,11 +135,11 @@ function review(rows, pages, info) {
       const rowHtml = r => {
         const i = rows.indexOf(r);
         const cands = (r.cands || []).length > 1 ? r.cands.map(c => `<button data-i="${i}" data-p="${c}" class="${c === r.page ? "on" : ""}">${c}</button>`).join("") : "";
-        const pill = r.touched ? `<span class="gs-pill done">고름</span>` : must(r) ? `<span class="gs-pill b">정해 주세요</span>` : `<span class="gs-pill ${r.conf === "high" ? "ok" : "w"}">${CONF[r.conf] || ""}</span>`;
+        const pill = r.touched ? `<span class="gs-pill done">고름</span>` : must(r) ? `<span class="gs-pill b">정해 주세요</span>` : r.ai ? `<span class="gs-pill ai">AI · 봐 주세요</span>` : `<span class="gs-pill ${r.conf === "high" ? "ok" : "w"}">${CONF[r.conf] || ""}</span>`;
         return `<tr class="${must(r) ? "need" : ""}"><td class="th">${thumb(r)}</td><td class="f" title="${esc(r.name)}">${esc(r.name)}<br>${pill}</td>
           <td><select data-i="${i}" data-k="page" aria-label="${esc(r.name)} 쪽">${pageOpts(r.page)}</select></td>
           <td class="cands">${cands}</td>
-          <td><select data-i="${i}" data-k="kind" aria-label="${esc(r.name)} 종류">${kindOpts(r.kind)}</select></td>
+          <td><select data-i="${i}" data-k="kind" aria-label="${esc(r.name)} 종류">${kindOpts(r.kind, r)}</select></td>
           <td class="why">${esc(r.why)}</td></tr>`;
       };
       const grp = links.length ? `<tr class="gs-grp"><td colspan="6"><button class="t sm" data-links>${openLinks ? "▾" : "▸"} 스마트 PPT 링크 ${links.length}개</button>
@@ -134,6 +164,7 @@ function review(rows, pages, info) {
       const r = rows[+b.dataset.i]; r.page = +b.dataset.p; r.touched = true; draw();
     });
     $(".gs-all input", back).onchange = e => { showAll = e.target.checked; draw(); };
+    $("[data-ai]", back).onclick = aiFill;
     const done = v => { urls.forEach(u => URL.revokeObjectURL(u)); back.remove(); resolve(v); };
     $("[data-cancel]", back).onclick = () => done(null);
     $("[data-ok]", back).onclick = () => done(rows);
@@ -169,10 +200,19 @@ async function run(files) {
 
   const got = await review(rows, pages, info);
   if (!got) return null;
-  const names = G().ruleNames(got.filter(r => r.page != null && r.kind).map(r => ({ name: r.name, page: r.page, kind: r.kind })));
+  const isAi = r => r.ai && r.kind === "ai:" + r.ai.bid;
+  const names = G().ruleNames(got.filter(r => r.page != null && r.kind && !isAi(r)).map(r => ({ name: r.name, page: r.page, kind: r.kind })));
+  /* AI 가 고른 버튼 그대로인 줄 — 결과 창 「AI 로 붙이기」와 같게 「쪽_코드_원래이름.확장자」(버튼 이름 = 원래 파일 이름).
+     손대지 않은 줄은 AI 표시(점선·채택)까지 넘긴다 */
+  got.filter(r => r.page != null && isAi(r)).forEach(r => {
+    const b = (C().S.profile.buttons || []).find(x => x.id === r.ai.bid) || {};
+    const dot = r.name.lastIndexOf("."), stem = dot > 0 ? r.name.slice(0, dot) : r.name, ext = dot > 0 ? r.name.slice(dot) : "";
+    names[r.name] = `${r.page}_${b.fileCode ? b.fileCode + "_" : ""}${stem}${ext}`;
+  });
   /* 그림이 그 쪽에서 찾아졌으면 지면 위 자리(box)도 넘긴다 — 자리 잡기(auto-place.js)가 다시 대조하지 않게 */
   const boxOf = r => { const m = (r.match || []).find(x => x.printed === r.page && x.box); return m ? m.box : null; };
-  return got.map(r => ({ file: r.file, name: names[r.name] || null, box: boxOf(r) }));
+  return got.map(r => ({ file: r.file, name: names[r.name] || null, box: boxOf(r),
+    ai: r.page != null && isAi(r) ? Object.assign({}, r.ai, { mark: !r.touched }) : null }));
 }
 
 window.EbookDraftGuess = { run, _memo: memo };

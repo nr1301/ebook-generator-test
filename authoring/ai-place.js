@@ -180,8 +180,9 @@ function cost(u) {
   return (u.in * p[0] + u.out * p[1] + u.cw * p[2] + u.cr * p[3]) / 1e6;
 }
 
-/* ---------------------------------------------------------------- 실행 */
-async function run(files) {
+/* ---------------------------------------------------------------- 실행
+   ask: 쪽·버튼만 고른다(붙이지 않음). run: 고른 뒤 지면에 붙인다. suggest: 쪽 찾기 표(draft-guess.js)에 채운다 */
+async function ask(files) {
   const core = C(), S = core.S;
   const key = ls.get(LS.key);
   if (!key) { openSettings(); return null; }
@@ -216,9 +217,23 @@ async function run(files) {
   if (fatal) { core.toast(fatal, true); core.setStatus(`AI 자동 배치를 멈췄습니다 — ${fatal}`, "warn"); }
   if (stop) core.setStatus("AI 자동 배치를 그만두었습니다", "warn");
   window.__ebookAiLast = { usage: Object.assign({}, usage), cost: won, items: items.length, skipped: skipped.length };
-  if (items.length || (!fatal && skipped.length)) await core.placeAiResults(items, skipped);
-  core.setStatus(`AI 자동 배치: ${items.length}개 붙임${skipped.length ? ` · ${skipped.length}개 남김` : ""}${money}`, items.length ? "ok" : "warn");
-  return { items, skipped, usage, cost: won };
+  return { items, skipped, usage, cost: won, money, fatal, stop };
+}
+async function run(files) {
+  const core = C(), r = await ask(files);
+  if (!r) return null;
+  if (r.items.length || (!r.fatal && r.skipped.length)) await core.placeAiResults(r.items, r.skipped);
+  core.setStatus(`AI 자동 배치: ${r.items.length}개 붙임${r.skipped.length ? ` · ${r.skipped.length}개 남김` : ""}${r.money}`, r.items.length ? "ok" : "warn");
+  return { items: r.items, skipped: r.skipped, usage: r.usage, cost: r.cost };
+}
+/* 쪽 찾기 표의 「AI로 정하기」 — 붙이지 않고 고른 것만 돌려준다. 표에서 사람이 보고 「이대로 초안 만들기」 */
+async function suggest(files) {
+  const core = C();
+  if (!enabled() || !hasKey()) { openSettings(); return null; }
+  const r = await ask(files);
+  if (!r) return null;
+  if (!r.fatal && !r.stop) core.setStatus(`AI 가 쪽을 골랐습니다: ${r.items.length}개${r.skipped.length ? ` · 못 고름 ${r.skipped.length}개` : ""}${r.money} — 표에서 확인하세요`, r.items.length ? "ok" : "warn");
+  return r;
 }
 
 /* ---------------------------------------------------------------- 진행 창 */
@@ -279,7 +294,7 @@ function openSettings() {
     <div class="row"><label>API 키</label><input type="password" id="ai-key" autocomplete="off" placeholder="${key ? `저장됨 (${esc(key.slice(0, 7))}…) — 바꿀 때만 넣으세요` : "sk-ant- 로 시작하는 Claude API 키"}"></div>
     <div class="row"><label>모델</label><input type="text" id="ai-model" value="${esc(model())}"></div>
     <ul class="muted ai-info">
-      <li>초안 만들기에서 <b>쪽을 못 찾은 파일에만</b> 씁니다. 결과 창의 「AI 로 붙이기」를 눌러야 보냅니다.</li>
+      <li>초안 만들기에서 <b>쪽을 못 찾은 파일에만</b> 씁니다. 쪽 찾기 표의 「AI로 정하기」나 결과 창의 「AI 로 붙이기」를 눌러야 보냅니다.</li>
       <li>보내는 것: 파일 이름, 파일 안 글자(앞 ${FILE_CHARS}자), 쪽마다 지면 글자(앞 ${PAGE_CHARS}자). <b>그림은 보내지 않습니다.</b></li>
       <li>API 키는 <b>이 브라우저에만</b> 저장됩니다. 프로젝트 파일·배포용 압축 파일에는 들어가지 않습니다.</li>
       <li>비용(어림): 40쪽 단원 1개 약 1,500원, 250쪽 한 권 약 5,000원. 끝나면 실제 금액을 상태줄에 보여 줍니다.</li>
@@ -312,7 +327,7 @@ function mount() {
 document.addEventListener("DOMContentLoaded", mount);
 
 window.EbookAI = {
-  enabled, decorateDraftResult, run, openSettings,
+  enabled, hasKey, decorateDraftResult, run, suggest, openSettings,
   /* 시험용 */
   setTransport: fn => { transport = fn || fetchTransport; }, _bookContext: bookContext, _schema: schema
 };

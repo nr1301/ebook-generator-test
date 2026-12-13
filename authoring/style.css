@@ -641,3 +641,9 @@ details.adv[open]>summary{border-bottom:1px solid var(--line);margin-bottom:10px
   .st-sub{font-size:16px}
   .st-steps li{padding:10px 12px}
 }
+/* 쪽 찾기 표 「AI로 정하기」 (2026-12-13) */
+.gs-tools{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+.gs-tools .gs-all{margin-bottom:0}
+.modal .gs-ai{margin-left:auto;border-color:#C9B8FF;color:#5B2FD6;font-weight:700}
+.modal .gs-ai:disabled{opacity:.6}
+.gs-pill.ai{background:#EEE8FF;color:#5B2FD6}

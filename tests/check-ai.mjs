@@ -7,21 +7,21 @@ import { ROOT, OUT, EXE, page as pageUrl, report } from "./_env.mjs";
 const out = []; const ok = (n, c, x) => out.push(`${c ? "통과" : "실패"} · ${n}${x ? " — " + x : ""}`);
 const b = await chromium.launch({ executablePath: EXE });
 
-async function open(block) {
+async function open(block, keepGuess) {
   const ctx = await b.newContext({ acceptDownloads: true });
   if (block) await ctx.route(/ai-place\.js$/, r => r.abort());
   const p = await ctx.newPage(); const errs = [];
   p.on("pageerror", e => errs.push(e.message));
   p.on("console", m => m.type() === "error" && !/ai-place\.js|ERR_FAILED/.test(m.text()) && errs.push(m.text()));
   await p.goto(pageUrl("index.html"));
-  await p.evaluate(() => {
+  await p.evaluate(keepGuess => {
     document.querySelectorAll(".wiz-back, .start-back").forEach(x => x.remove());
     const c = window.__ebookCore;
     c.newProject({ title: "AI 시험", pageCount: 40, offset: 11, bookId: "science2-2026", profile: JSON.parse(JSON.stringify(window.DEFAULT_PROFILE)) });
-    window.EbookDraftGuess = undefined;            // 쪽 찾기를 건너뛰어 「쪽번호 없음」으로 남게 한다
+    if (!keepGuess) window.EbookDraftGuess = undefined;   // 쪽 찾기를 건너뛰어 「쪽번호 없음」으로 남게 한다
     c.S.pageText[25] = [{ t: "탐구", b: [0, 0, 0, 0] }, { t: "밀도", b: [0, 0, 0, 0] }, { t: "측정하기", b: [0, 0, 0, 0] }];
     c.renderAll();
-  });
+  }, keepGuess);
   return { p, errs, ctx };
 }
 const FILES = `["밀도 측정 활동지.hwp", "알 수 없는 파일.txt", "12_TG_학습 지도안.hwp"].map(n => new File(["x"], n))`;
@@ -143,6 +143,55 @@ await p.evaluate(() => window.EbookAI.run([new File(["x"], "밀도 측정 활동
 const e401 = await p.evaluate(() => ({ toast: document.querySelector(".toast:last-of-type") ? [...document.querySelectorAll(".toast")].pop().textContent : "", n: window.__ebook.S.pages[25].objects.length }));
 ok("401 → 원인·해결 문구, 붙이지 않음", /API 키가 맞지 않습니다 — 「더보기 → AI 설정」/.test(e401.toast) && e401.n === before, e401.toast);
 ok("콘솔 오류 없음", errs.length === 0, errs.join(" | "));
+
+// ---------------------------------------------------------------- 5b. 쪽 찾기 표의 「AI로 정하기」 (2026-12-13)
+const g = await open(false, true);
+await g.p.evaluate(() => {
+  localStorage.setItem("ebook-ai:enabled", "1"); localStorage.setItem("ebook-ai:key", "sk-ant-test-FAKE-0000000000");
+  window.__gsBodies = [];
+  window.EbookAI.setTransport(async body => {
+    window.__gsBodies.push(body);
+    const file = body.messages[0].content[1].text;
+    const a = /밀도 측정/.test(file) ? { found: true, page: 36, buttonId: "inquiry-sheet", confidence: "high", reason: "파일 이름의 '밀도 측정'이 36쪽 탐구 제목과 같다" }
+      : /정리 노트/.test(file) ? { found: true, page: 20, buttonId: "summary", confidence: "medium", reason: "정리 자료로 보인다" }
+      : { found: false, page: 12, buttonId: "worksheet", confidence: "low", reason: "단서가 없다" };
+    return { status: 200, json: { model: body.model, stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify(a) }], usage: { input_tokens: 300, output_tokens: 80 } } };
+  });
+});
+const GS = `["밀도 측정 활동지.txt", "정리 노트.txt", "알 수 없는 파일.txt"].map(n => new File(["가나다"], n))`;
+g.p.evaluate(`window.__ebook.draftFromFolder(${GS})`);
+await g.p.waitForSelector(".modal.gs", { timeout: 60000 });
+const gb = await g.p.textContent(".modal.gs [data-ai]");
+ok("쪽 찾기 표에 「AI로 정하기 (3개)」 — 근거가 약한(대조 0.00) 줄 포함", /AI로 정하기 \(3개\)/.test(gb) && await g.p.isVisible(".modal.gs [data-ai]"), gb);
+await g.p.screenshot({ path: OUT + "/ai5-guess-before.png" });
+await g.p.click(".modal.gs [data-ai]");
+await g.p.waitForFunction(() => !/고르는 중/.test(document.querySelector(".modal.gs [data-ai]").textContent) && !document.querySelector(".ai-prog"));
+const gt = await g.p.evaluate(() => ({
+  n: window.__gsBodies.length,
+  sum: document.querySelector(".gs-sum").textContent,
+  rows: [...document.querySelectorAll(".modal.gs tbody tr")].map(tr => ({ f: tr.querySelector(".f") && tr.querySelector(".f").textContent, page: tr.querySelector('[data-k="page"]') && tr.querySelector('[data-k="page"]').value, kind: tr.querySelector('[data-k="kind"]') && tr.querySelector('[data-k="kind"]').selectedOptions[0].textContent, why: tr.querySelector(".why") && tr.querySelector(".why").textContent })),
+  btnHidden: document.querySelector(".modal.gs [data-ai]").hidden,
+  placedYet: window.__ebook.S.pages[25].objects.length
+}));
+const rowOf = n => gt.rows.find(x => x.f && x.f.includes(n)) || {};
+ok("AI 에 3개 보냄, 아직 지면엔 안 붙임", gt.n === 3 && gt.placedYet === 0, `${gt.n}/${gt.placedYet}`);
+ok("표에 AI 가 고른 쪽·버튼·이유가 채워짐", rowOf("밀도 측정").page === "36" && /탐구 활동지 \(AI\)/.test(rowOf("밀도 측정").kind) && /AI · 봐 주세요/.test(rowOf("밀도 측정").f) && /36쪽 탐구 제목/.test(rowOf("밀도 측정").why), JSON.stringify(rowOf("밀도 측정")));
+ok("AI 도 못 고른 파일은 규칙 추정을 남기고 이유를 덧붙임", /AI 도 쪽을 찾지 못했습니다/.test(rowOf("알 수 없는").why) && !/AI/.test(rowOf("알 수 없는").kind), JSON.stringify(rowOf("알 수 없는")));
+ok("다 보낸 뒤엔 버튼이 숨음 (같은 파일을 두 번 보내지 않음)", gt.btnHidden);
+await g.p.screenshot({ path: OUT + "/ai6-guess-filled.png" });
+// 「정리 노트」는 사람이 쪽을 고친다 → AI 표시 없이 붙어야 한다
+await g.p.evaluate(() => { const sel = [...document.querySelectorAll('.modal.gs [data-k="page"]')].find(s => /정리 노트/.test(s.getAttribute("aria-label"))); sel.value = "21"; sel.dispatchEvent(new Event("change", { bubbles: true })); });
+await g.p.click(".modal.gs [data-ok]");
+await g.p.waitForSelector(".draft-result");
+const gp = await g.p.evaluate(() => {
+  const S = window.__ebook.S, find = re => { for (const [k, pg] of Object.entries(S.pages)) { const o = pg.objects.find(x => x.asset && re.test(x.asset.path)); if (o) return { k: +k, o, mark: !!(pg.authoring && pg.authoring.ai && pg.authoring.ai[o.id]) }; } return null; };
+  const a = find(/밀도 측정/), b = find(/정리 노트/);
+  return { a: a && { k: a.k, path: a.o.asset.path, bid: a.o.buttonId, src: a.o.asset.sourceName, mark: a.mark }, b: b && { k: b.k, path: b.o.asset.path, bid: b.o.buttonId, mark: b.mark }, pending: window.__ebookCore.aiPending().length };
+});
+ok("손대지 않은 AI 줄: 36쪽 탐구 활동지 + AI 표시(채택 대기)", gp.a && gp.a.k === 25 && gp.a.bid === "inquiry-sheet" && /36_WS_밀도 측정 활동지\.txt$/.test(gp.a.path) && gp.a.src === "밀도 측정 활동지.txt" && gp.a.mark, JSON.stringify(gp.a));
+ok("사람이 고친 AI 줄: 고친 쪽(21)·AI 버튼, AI 표시 없음", gp.b && gp.b.k === 10 && gp.b.bid === "summary" && /21_AN_정리 노트\.txt$/.test(gp.b.path) && !gp.b.mark && gp.pending === 1, JSON.stringify(gp.b));
+await g.p.screenshot({ path: OUT + "/ai7-guess-result.png" });
+ok("「AI로 정하기」: 콘솔 오류 없음", g.errs.length === 0, g.errs.join(" | "));
 
 // ---------------------------------------------------------------- 6. ai-place.js 를 빼도 그대로 돈다
 const q = await open(true);
