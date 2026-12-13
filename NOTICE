@@ -1,0 +1,9 @@
+e-book 생성기
+Copyright 2026 (주)미래엔
+
+이 소프트웨어는 Apache License 2.0 에 따라 배포됩니다(LICENSE 참고).
+
+함께 들어 있는 외부 라이브러리:
+- PDF.js — Copyright Mozilla Foundation, Apache License 2.0
+- OpenCV (opencv.js) — Apache License 2.0
+자세한 내용은 THIRD_PARTY_NOTICES.md 를 보세요.

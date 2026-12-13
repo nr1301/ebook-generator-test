@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mirae-n.local/ebook/common.schema.json",
+  "title": "공통 정의",
+  "description": "book / page / profile 이 함께 쓰는 조각들. 이 파일만 별도로 검증하지 않는다.",
+  "$defs": {
+    "schemaVersion": {
+      "description": "스키마 판. 하위호환이 깨지는 변경에서만 올린다. 저작기·뷰어 모두 이 값을 보고 마이그레이션 여부를 판단한다.",
+      "type": "string",
+      "const": "0.1"
+    },
+    "id": {
+      "description": "사람이 읽을 수 있는 식별자. 소문자·숫자·하이픈만. UUID를 쓰지 않는 이유는 JSON을 손으로 열어 고칠 일이 반드시 생기기 때문.",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+    },
+    "objectId": {
+      "description": "지면 위 객체의 식별자. 저작기가 생성. 페이지 안에서만 유일하면 된다.",
+      "type": "string",
+      "pattern": "^obj-[a-z0-9]{8}$"
+    },
+    "unitCoord": {
+      "description": "0~1 상대좌표. 지면 왼쪽 위가 (0,0), 오른쪽 아래가 (1,1). 절대 픽셀은 어떤 파일에도 저장하지 않는다 — 마스터 이미지 해상도를 바꿔도 작업물이 그대로 살아야 하므로.",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "point": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y"],
+      "properties": {
+        "x": { "$ref": "#/$defs/unitCoord" },
+        "y": { "$ref": "#/$defs/unitCoord" }
+      }
+    },
+    "size": {
+      "description": "객체 크기. 좌표와 같은 0~1 상대값이라, 마스터 이미지 해상도나 화면 크기가 바뀌어도 지면 대비 비율이 유지된다.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["h"],
+      "properties": {
+        "h": {
+          "description": "지면 높이 대비 버튼 높이. 아이콘 크기·글자 크기·안쪽 여백이 전부 이 값에서 비례로 나온다. 기본값은 프로파일의 defaultSize.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        },
+        "w": {
+          "description": "지면 폭 대비 버튼 폭. null 이면 라벨 길이에 맞춰 자동. 값을 주면 그 폭에 고정되고 라벨이 길면 줄바꿈된다.",
+          "type": ["number", "null"],
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        },
+        "lockAspect": {
+          "description": "true 면 모서리 드래그로 크기를 바꿀 때 가로세로 비가 유지된다. 아이콘형 버튼의 기본값.",
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
+    "display": {
+      "description": "버튼 표시 형태. pill = 아이콘+라벨 알약(엠티처 현행), icon = 아이콘만(지면이 좁거나 라벨이 지면 인쇄물과 겹칠 때), label = 글자만.",
+      "type": "string",
+      "enum": ["pill", "icon", "label"],
+      "default": "pill"
+    },
+    "target": {
+      "description": "대상 레이어. P0에서는 전부 teacher 로만 쓰이지만, 필드는 처음부터 둔다 — 나중에 넣으면 기존 작업물을 전부 손봐야 한다.",
+      "type": "string",
+      "enum": ["teacher", "student", "both"],
+      "default": "teacher"
+    },
+    "assetRef": {
+      "description": "하이브리드 자산 참조. path(내장본) 와 cmsCode(온라인일 때 최신본) 중 하나는 있어야 한다. 작업 중에는 CMS 코드만 먼저 넣을 수 있고, 배포 빌드(validate-project --build)가 path 없는 자료를 막는다(오프라인 보장, 2026-12-06).",
+      "type": "object",
+      "additionalProperties": false,
+      "anyOf": [{ "required": ["path"] }, { "required": ["cmsCode"] }],
+      "properties": {
+        "path": {
+          "description": "이북 패키지 안의 상대 경로. 예: docs/u01/TG_1차시_지도안.hwp",
+          "type": "string",
+          "minLength": 1
+        },
+        "cmsCode": {
+          "description": "엠티처 CMS contentSeq. 있으면 온라인·세션유효 시 CMS 최신본을 1.5초 안에 시도하고, 실패하면 조용히 path 로 폴백한다.",
+          "type": "string",
+          "pattern": "^[0-9]{1,12}$"
+        },
+        "cmsTitle": {
+          "description": "코드 입력 시 CMS에서 받아온 제목. 오타 확인용으로만 쓰는 캐시값이며 신뢰의 근거가 아니다. 배포 빌드에서 제거된다.",
+          "type": "string"
+        },
+        "sourceName": {
+          "description": "자료를 넣을 때의 원래 파일 이름 (쪽번호 없는 이름으로 넣어 저작기가 쪽을 찾아 준 경우). 저장본을 다시 열고 같은 폴더로 초안을 만들면 원본을 다시 잇는 데 쓴다. 저작기 전용 캐시값이며 배포 빌드에서 제거된다.",
+          "type": "string"
+        },
+        "bytes": {
+          "description": "내장본 크기. 빌드 리포트와 용량 계산용. 저작기가 채운다.",
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "assetKind": {
+      "description": "자료 종류. 파일명 규약의 자료코드와 1:1로 대응한다.",
+      "type": "string",
+      "enum": [
+        "lesson-plan",
+        "slides",
+        "worksheet",
+        "video",
+        "image",
+        "answer",
+        "external",
+        "etc"
+      ]
+    }
+  }
+}

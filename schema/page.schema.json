@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mirae-n.local/ebook/page.schema.json",
+  "title": "pages/{index}.json — 지면 1쪽",
+  "description": "한 지면 위에 얹힌 객체들. 저장 단위이자 자동저장 단위. 목표 3KB(Brotli) 이하.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "index", "objects"],
+  "properties": {
+    "schemaVersion": { "$ref": "common.schema.json#/$defs/schemaVersion" },
+    "index": { "type": "integer", "minimum": 0 },
+    "printedPage": { "type": ["integer", "null"] },
+    "pageTypeId": { "type": ["string", "null"] },
+
+    "objects": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/object" }
+    },
+
+    "globals": {
+      "description": "전역 버튼(프로파일 globalButtons)의 이 쪽 연결. 버튼 자체(위치·종류·크기)는 프로파일에 한 번만 있고, 여기에는 쪽마다 다른 자료와 숨김만 둔다. 키 = globalButtons[].id. (2026-09-28 WBS 3.3)",
+      "type": "object",
+      "propertyNames": { "$ref": "common.schema.json#/$defs/id" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "asset": { "description": "이 쪽에서 열 자료. 없으면 전역 버튼의 공통 자료(asset)를 쓴다.", "$ref": "common.schema.json#/$defs/assetRef" },
+          "hidden": { "description": "true 면 이 쪽에서는 전역 버튼을 띄우지 않는다(부속면·단원 도입 등).", "type": "boolean" }
+        }
+      }
+    },
+
+    "authoring": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "reviewed": { "type": "boolean" }
+      }
+    }
+  },
+
+  "$defs": {
+    "object": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "at"],
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/objectId" },
+
+        "kind": {
+          "description": "객체 종류. P0에서 생성되는 것은 button 뿐이지만, 판별 필드를 처음부터 두어야 reveal·quiz 를 나중에 같은 배열에 넣을 수 있다.",
+          "type": "string",
+          "enum": ["button", "reveal", "quiz"]
+        },
+
+        "at": {
+          "description": "버튼의 기준점(왼쪽 위 모서리) 상대좌표.",
+          "$ref": "common.schema.json#/$defs/point"
+        },
+
+        "size": {
+          "description": "버튼 크기. 지면마다 그림·여백 사정이 달라 개별 조정이 필요하다. 생략하면 프로파일의 defaultSize 를 쓴다 — 대부분은 손대지 않고 넘어가고, 필요한 곳만 조정한다.",
+          "$ref": "common.schema.json#/$defs/size"
+        },
+
+        "display": { "$ref": "common.schema.json#/$defs/display" },
+
+        "target": { "$ref": "common.schema.json#/$defs/target" },
+
+        "stackId": {
+          "description": "같은 값을 가진 객체들은 한 자리에 세로로 자동 정렬된다(자동 스택). 여러 파일을 한 번에 끌어놓으면 저작기가 같은 stackId 를 부여한다.",
+          "type": ["string", "null"]
+        },
+        "stackOrder": { "type": "integer", "minimum": 0, "default": 0 },
+
+        "buttonId": {
+          "description": "프로파일 buttons[] 의 id. 아이콘·테마·기본 라벨이 여기서 온다. 프로파일에 없는 값이면 저작기가 '기타'로 낮춘다 — 열리지 않는 것보다 낫다.",
+          "type": ["string", "null"]
+        },
+
+        "label": {
+          "description": "버튼에 표시할 글자. 비어 있으면 프로파일의 기본 라벨을 쓴다. 대개 자료 이름이 그대로 들어간다.",
+          "type": "string",
+          "maxLength": 40
+        },
+
+        "assetKind": { "$ref": "common.schema.json#/$defs/assetKind" },
+
+        "asset": {
+          "description": "연결된 자료. 저작 중에는 없을 수 있다 — 버튼을 먼저 놓고 자료를 나중에 붙이는 순서가 실제 작업에서 흔하기 때문. 배포 빌드가 이 값이 빈 객체를 찾아내 배포를 막는다(빈 연결 = 배포 차단). 즉 필수 여부를 스키마가 아니라 빌드 단계에서 판정한다.",
+          "$ref": "common.schema.json#/$defs/assetRef"
+        },
+
+        "action": {
+          "description": "누르면 무엇이 일어나는가. P0는 open(뷰어 안에서 열기)과 download(내려받기) 두 가지만 실제로 동작한다.",
+          "type": "string",
+          "enum": ["open", "download", "external"],
+          "default": "open"
+        },
+
+        "note": {
+          "description": "제작자 메모. 배포 빌드에서 제거된다.",
+          "type": "string"
+        }
+      },
+
+      "allOf": [
+        {
+          "if": { "properties": { "kind": { "const": "button" } }, "required": ["kind"] },
+          "then": { "required": ["assetKind"] }
+        }
+      ]
+    }
+  }
+}

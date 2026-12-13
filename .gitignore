@@ -1,0 +1,6 @@
+# 작업 파일·지면 폴더·자료는 저장소에 넣지 않는다
+*.ebproj.json
+*_지면/
+books/
+node_modules/
+tests/out/

@@ -1,0 +1,16 @@
+{
+  "name": "ebook-generation-tests",
+  "private": true,
+  "type": "module",
+  "description": "e-book 생성기 화면 시험 (헤드리스 크롬)",
+  "scripts": {
+    "test": "node run-all.mjs",
+    "test:usability": "node check-usability.mjs",
+    "test:cms": "node check-cms-autosave.mjs",
+    "test:design": "node check-design.mjs",
+    "test:ai": "node check-ai.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.65.2"
+  }
+}
