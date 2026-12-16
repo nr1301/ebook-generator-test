@@ -29,8 +29,19 @@ function lib() {
   return window.pdfjsLib;
 }
 
+/* 보안 프로그램이 arrayBuffer 만 막고 FileReader 는 되는 경우가 있어 차례로 시도 (2026-12-17) */
+function readArrayBuffer(file) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result);
+    r.onerror = () => rej(r.error || new Error("파일을 읽지 못했습니다"));
+    r.readAsArrayBuffer(file);
+  });
+}
 async function openPdf(file) {
-  const data = new Uint8Array(await file.arrayBuffer());
+  let buf;
+  try { buf = await file.arrayBuffer(); } catch (_) { buf = await readArrayBuffer(file); }
+  const data = new Uint8Array(buf);
   const doc = await lib().getDocument({ data, isEvalSupported: false }).promise;
   return doc;
 }

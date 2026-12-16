@@ -51,20 +51,20 @@ for (const [name, exe] of browsers) {
   });
   ok(`${name}: 한글 미리보기 라이브러리를 HTML 안에서 읽음`, lazy.hwp && lazy.hwpRun, JSON.stringify(lazy));
   if (hasCv) ok(`${name}: opencv(그림 대조)를 HTML 안에서 읽음`, lazy.cv && lazy.cvRun, JSON.stringify(lazy));
-  // 고른 파일을 못 읽는 브라우저(이 회사 PC 엣지)면 고를 때 바로 「크롬으로」 안내, 읽히면 그대로 들어감
+  // 고른 파일을 못 읽는 브라우저(이 회사 PC 엣지)면 고를 때 바로 「서버로 여세요」 안내, 읽히면 그대로 들어감
   {
     const RD = path.join(OUT, "single-pick"); fs.rmSync(RD, { recursive: true, force: true }); fs.mkdirSync(RD);
     fs.writeFileSync(path.join(RD, "교과서.pdf"), "%PDF-1.4 시험");
     await p.setInputFiles("[data-in=pdf]", RD);
-    await p.waitForFunction(() => document.querySelector("[data-drop=pdf].ok") || /크롬으로 열어/.test(document.body.innerText), null, { timeout: 10000 }).catch(() => {});
+    await p.waitForFunction(() => document.querySelector("[data-drop=pdf].ok") || /127\.0\.0\.1\)로 생성기를 여세요/.test(document.body.innerText), null, { timeout: 10000 }).catch(() => {});
     const r = await p.evaluate(async () => {
       const f = document.querySelector("[data-drop=pdf]");
-      return { set: f.classList.contains("ok"), warn: /크롬으로 열어/.test(document.body.innerText) };
+      return { set: f.classList.contains("ok"), warn: /127\.0\.0\.1\)로 생성기를 여세요/.test(document.body.innerText) };
     });
     const readable = await p.evaluate(async () => { const i = document.createElement("input"); i.type = "file"; i.id = "probe"; document.body.appendChild(i); return true; })
       .then(() => p.setInputFiles("#probe", path.join(RD, "교과서.pdf")))
       .then(() => p.evaluate(async () => { try { await document.querySelector("#probe").files[0].arrayBuffer(); return true; } catch (_) { return false; } }));
-    ok(`${name}: 고른 파일 ${readable ? "읽힘 → PDF 가 들어감" : "못 읽음 → 「크롬으로 열어」 안내, 칸은 비어 있음"}`, readable ? r.set && !r.warn : !r.set && r.warn, JSON.stringify(r));
+    ok(`${name}: 고른 파일 ${readable ? "읽힘 → PDF 가 들어감" : "못 읽음 → 「서버로 여세요」 안내, 칸은 비어 있음"}`, readable ? r.set && !r.warn : !r.set && r.warn, JSON.stringify(r));
     if (!readable) await p.screenshot({ path: OUT + "/single-unreadable.png" });
   }
   // 미리보기 — 묶은 교사 화면이 새 창으로 열리고 동작

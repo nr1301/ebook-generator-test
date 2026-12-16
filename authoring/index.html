@@ -2636,10 +2636,23 @@ function chooseButton(cands, parsed) {
   });
 }
 
-/* 고른 파일을 이 브라우저가 읽을 수 있는지 (2026-12-17) — 이 회사 PC 엣지는 고른 파일·폴더를 모두 못 읽는다(NotReadableError).
-   이름만 보고 넘어가면 한참 뒤(변환·열기)에야 엉뚱한 오류가 나므로, 고를 때 앞부분을 조금 읽어 본다 */
-const UNREADABLE = "이 브라우저가 고른 파일을 읽지 못합니다. 회사 보안 설정이 이 브라우저의 파일 읽기를 막고 있을 수 있습니다 — 크롬으로 열어 주세요.";
-async function canRead(f) { try { await f.slice(0, 16).arrayBuffer(); return true; } catch (_) { return false; } }
+/* 고른 파일을 이 브라우저가 읽을 수 있는지 (2026-12-17) — 이 회사 PC 는 크롬·엣지 모두 보안 프로그램이
+   브라우저의 파일 읽기를 막는다(NotReadableError). 브라우저 문제가 아니므로 「크롬으로」가 아니라 이 PC 안
+   서버(127.0.0.1)로 열라고 안내한다. 이름만 보고 넘어가면 한참 뒤(변환·열기)에야 오류가 나므로, 고를 때 읽어 본다.
+   보안 프로그램이 한 가지 읽기 방법만 막기도 해서 readBytes 는 arrayBuffer → FileReader 로 차례로 시도한다 */
+const UNREADABLE = "이 브라우저가 고른 파일의 내용을 읽지 못합니다 — 회사 보안 프로그램이 브라우저의 파일 읽기를 막는 것일 수 있습니다(크롬·엣지 모두). 이때는 이 PC 안 서버(127.0.0.1)로 생성기를 여세요: 시연용은 「2. 생성기 열기 (고르기 창이 막힐 때)」 실행 파일을, 그 밖에는 개발 담당에게 서버로 여는 방법을 문의하세요.";
+async function readBytes(f) {
+  try { return new Uint8Array(await f.arrayBuffer()); } catch (_) { /* 다음 방법으로 */ }
+  try {
+    return await new Promise((res, rej) => {
+      const r = new FileReader();
+      r.onload = () => res(new Uint8Array(r.result));
+      r.onerror = () => rej(r.error || new Error("read"));
+      r.readAsArrayBuffer(f);
+    });
+  } catch (_) { return null; }
+}
+async function canRead(f) { return (await readBytes(f.slice(0, 1 << 16))) != null; }
 async function readableOrWarn(f) { if (await canRead(f)) return true; toast(UNREADABLE, true); return false; }
 
 /* 폴더에서 교과서 PDF 고르기 (2026-12-17) — 회사 PC 보안으로 크롬에서 PDF 파일 고르기가 막히고 폴더 고르기만 된다.
@@ -2654,9 +2667,9 @@ async function choosePdf(files) {
 /* 고른 PDF 를 열 수 있는지 앞부분만 보고 판단 — 못 열면 까닭(문장), 열 수 있으면 null (2026-12-17)
    문서 보안 프로그램(DRM)이 걸린 파일은 디스크에 암호화되어 있어 브라우저엔 「%PDF」 로 시작하지 않는 내용이 보인다 */
 async function pdfProblem(f) {
-  let head;
-  try { head = new Uint8Array(await f.slice(0, 1024).arrayBuffer()); } catch (_) { return UNREADABLE; }
-  const s = String.fromCharCode.apply(null, head);
+  const head = await readBytes(f.slice(0, 1 << 16));
+  if (!head) return UNREADABLE;
+  const s = String.fromCharCode.apply(null, head.slice(0, 1024));
   if (!s.includes("%PDF")) return `「${f.name}」 파일은 열 수 있는 PDF가 아닙니다. 문서 보안 프로그램으로 잠긴(암호화된) 파일이면 보안을 푼 PDF로 다시 저장해 고르세요.`;
   return null;
 }
@@ -3982,8 +3995,19 @@ function lib() {
   return window.pdfjsLib;
 }
 
+/* 보안 프로그램이 arrayBuffer 만 막고 FileReader 는 되는 경우가 있어 차례로 시도 (2026-12-17) */
+function readArrayBuffer(file) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result);
+    r.onerror = () => rej(r.error || new Error("파일을 읽지 못했습니다"));
+    r.readAsArrayBuffer(file);
+  });
+}
 async function openPdf(file) {
-  const data = new Uint8Array(await file.arrayBuffer());
+  let buf;
+  try { buf = await file.arrayBuffer(); } catch (_) { buf = await readArrayBuffer(file); }
+  const data = new Uint8Array(buf);
   const doc = await lib().getDocument({ data, isEvalSupported: false }).promise;
   return doc;
 }
