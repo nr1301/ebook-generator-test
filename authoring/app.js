@@ -15,6 +15,21 @@ const AUTOSAVE_KEY = "ebook-authoring:autosave:v2";
 const UNDO_LIMIT = 60;
 const STACK_GAP = 0.006;
 const LABEL_MAX = 40;                       // page.schema: label maxLength
+const TITLE_MAX = 80;                       // page.schema: title maxLength
+/* 자료 이름 — 원래 파일 이름에서 뽑는다 (2026-12-16 나리님: 파일 이름 속 제목을 쓰고, 이름이 코드뿐이면 뺀다)
+   「미래엔_정보_개념정리_Ⅰ-1-01. 컴퓨팅 시스템의 구성」 → 컴퓨팅 시스템의 구성 · 「프로젝트보고서_02.맛집지도만들기」 → 맛집지도만들기
+   「수행평가 활동지_Ⅴ단원_디지털 윤리 토의」 → 디지털 윤리 토의 · 「…_스마트 교실_자동 출석부 만들기」 → 스마트 교실: 자동 출석부 만들기(파일 이름엔 「:」을 못 써서 _)
+   「MINani10100」(코드) · 「[미래엔] 중학교 정보 1-1-1단원」「…_1단원28쪽」(단원·쪽만) · 버튼 이름과 같은 것 → 없음 */
+function titleFromName(name, label) {
+  const s = String(name || "").replace(/\.[^.]+$/, "").trim();
+  if (!s || /^[A-Za-z]+[\d_-]*\d$/.test(s)) return null;
+  const m = s.match(/(?:^|[_\s])(?:[ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ\dA-Za-z]+-)*\d+\.\s*(.+)$/);
+  const t = (m ? m[1] : s.split("_").pop()).replace(/\s*_\s*/g, ": ").replace(/\s+/g, " ").trim();
+  if (!/[가-힣]{2}/.test(t) || /단원|\d+쪽|개정|이미지\s*\d*$|문제은행|^\[/.test(t)) return null;
+  const z = v => String(v || "").replace(/[\s·:\-_.()]/g, "");
+  if (z(t) === z(label) || z(t) === z((label || "").replace(/\s*\d+$/, ""))) return null;
+  return t.slice(0, TITLE_MAX);
+}
 
 /* 파일명 규약: {차시|인쇄쪽}_{자료코드}_{이름}[_@{contentSeq}].{확장자} */
 const CODE_LABEL = { TG: "지도안", PT: "수업PPT", WS: "활동지", VD: "영상", IM: "이미지", AN: "예시답·풀이", EX: "외부도구" };
@@ -43,8 +58,9 @@ const S = {
   book: null,
   pages: {},          // { [index]: page.schema 객체 }
   bgUrls: {},         // { [index]: objectURL }  — 저장 대상 아님
-  bgFiles: {},        // { [index]: File } — 「교사 화면으로 보기」로 넘길 원본 (저장 안 함)
+  bgFiles: {},        // { [index]: File } — 「미리보기」로 넘길 원본 (저장 안 함)
   pageText: {},       // { [index]: words[] | File(text/{k}.json) } — 쪽 찾기(draft-guess.js)용 지면 글자 (저장 안 함)
+  assetBase: null,   // 주소로 연 프로젝트의 자료 폴더 주소 — 자료를 열 때 여기서 읽는다 (openFromUrl)
   assetFiles: {},     // { [asset.path]: File } — 끌어다 놓은 자료 원본 (세션 동안만)
   spread: 0,
   selId: null,
@@ -113,6 +129,12 @@ function occupiedRects(pageIdx, except) {     // 이 쪽에 이미 있는 버튼
   return out;
 }
 
+/* 화면에 그리는 버튼 크기·색 (2026-12-16 나리님: 버튼이 작고 어두워 눈에 안 띔)
+   저장하는 높이(size.h)는 그대로 두고 그릴 때만 키운다 — 글자 있는 버튼 1.3배, 글자 없는 아이콘 1.5배.
+   교사 화면(viewer.js)도 같은 값을 쓴다. 색은 테마 색에 흰색을 섞어 밝게 + 흰 테두리 */
+const BTN_SCALE = { icon: 1.5, other: 1.3 };
+const btnScale = disp => disp === "icon" ? BTN_SCALE.icon : BTN_SCALE.other;
+const btnColor = c => `color-mix(in srgb, ${c} 62%, white)`;
 /* 크기 상속 3단 */
 function effSize(o) {
   const d = btnDef(o.buttonId) || {};
@@ -458,7 +480,12 @@ function pageGeom() {
   const stage = $("#stage");
   const [L, R] = spreadPages();
   const arL = pageAspect(L || R || 1), arR = pageAspect(R || L || 1);
-  const availW = Math.max(200, stage.clientWidth - 48), availH = Math.max(200, stage.clientHeight - 48);
+  /* 2026-12-13 — 둘레 여백은 CSS 값을 읽는다. 디자인 개편 때 padding 24→32px 로 바뀌었는데 48(24×2)을 빼고 있어
+     「화면에 맞춤」이 16px 넘쳐 늘 가로 스크롤(→ 세로 스크롤까지)이 생겼다. 쪽 사이 2px·위아래 1px 씩 덜 쓴다 */
+  const cs = getComputedStyle(stage);
+  const padW = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0) + 2;
+  const padH = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0) + 2;
+  const availW = Math.max(200, stage.clientWidth - padW), availH = Math.max(200, stage.clientHeight - padH);
   let h = availH;
   if (h * (arL + arR) + 2 > availW) h = (availW - 2) / (arL + arR);
   h *= zoom;   // 2026-12-06 확대·축소
@@ -502,12 +529,12 @@ function objEl(o, pageIdx, pageH) {
   const el = document.createElement("div");
   el.className = "obj d-" + disp + (o.id === S.selId ? " sel" : "") + (o.target !== "teacher" ? " t-" + o.target : "");
   el.dataset.id = o.id; el.dataset.page = pageIdx;
-  const hpx = sz.h * pageH;
+  const hpx = sz.h * btnScale(disp) * pageH;
   el.style.left = (o.at.x * 100) + "%";
   el.style.top = (o.at.y * 100) + "%";
   el.style.height = hpx + "px";
   el.style.fontSize = (hpx * 0.44) + "px";
-  el.style.background = t.color; el.style.color = t.onColor || "#fff";
+  el.style.background = btnColor(t.color); el.style.color = t.onColor || "#fff";
   if (disp === "icon") el.style.width = hpx + "px";
   if (sz.w != null) { el.style.width = (sz.w * 100) + "%"; el.classList.add("wrap"); el.style.height = "auto"; }
   el.innerHTML =
@@ -575,10 +602,10 @@ function globalEl(gb, pageH, pageIdx) {
   el.className = "obj global d-" + disp + (hidden ? " off" : "") +
     (S.selG && S.selG.gid === gb.id ? " sel" : "");
   el.dataset.gid = gb.id; el.dataset.page = pageIdx;
-  const hpx = sz.h * pageH;
+  const hpx = sz.h * btnScale(disp) * pageH;
   el.style.left = (gb.at.x * 100) + "%"; el.style.top = (gb.at.y * 100) + "%";
   el.style.height = hpx + "px"; el.style.fontSize = (hpx * 0.44) + "px";
-  el.style.background = t.color; el.style.color = t.onColor || "#fff";
+  el.style.background = btnColor(t.color); el.style.color = t.onColor || "#fff";
   if (disp === "icon") el.style.width = hpx + "px";
   if (sz.w != null) { el.style.width = (sz.w * 100) + "%"; el.classList.add("wrap"); el.style.height = "auto"; }
   el.innerHTML = (disp === "label" ? "" : iconSvg(d.icon)) +
@@ -592,10 +619,16 @@ function globalEl(gb, pageH, pageIdx) {
   return el;
 }
 let gdrag = null;
+/* 지면 버튼을 누르면 입력 칸(쪽 번호 등)에 남은 커서를 뺀다 — 안 빼면 Delete·화살표가 버튼이 아니라 그 칸으로 간다
+   (2026-12-16 시연 점검: 「쪽 번호」에 9 → Enter → 아이콘 누르고 Delete 가 안 먹음) */
+function blurField() {
+  const a = document.activeElement;
+  if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) a.blur();
+}
 function startGlobalMove(e) {
   if (e.button !== 0) return;
   const el = e.currentTarget, gb = gbById(el.dataset.gid); if (!gb) return;
-  e.preventDefault(); e.stopPropagation();
+  e.preventDefault(); e.stopPropagation(); blurField();
   S.selId = null; S.selG = { gid: gb.id, page: +el.dataset.page };
   const pEl = el.closest(".page"), r = pEl.getBoundingClientRect();
   gdrag = { gid: gb.id, rect: r, moved: false,
@@ -747,10 +780,10 @@ function applyPageType(idx) {
     if (!btnDef(bid)) return;
     const o = makeObject(bid, 0.07, y, { stackId: sid, stackOrder: i, size: clone(base) });
     S.pages[idx].objects.push(o);
-    y += (base.h || 0.028) + STACK_GAP;
+    y += (base.h || 0.028) * btnScale(effDisplay(o)) + STACK_GAP;
   });
   touch(idx); renderAll();
-  setStatus(`${pt.label} 버튼 ${pt.buttonIds.length}개를 놓았습니다 — 파일을 버튼 위에 놓거나 「자료 폴더로 초안 만들기」로 채우세요`, "ok");
+  setStatus(`${pt.label} 버튼 ${pt.buttonIds.length}개를 놓았습니다 — 파일을 버튼 위에 놓거나 「자료 폴더 지정하기」로 채우세요`, "ok");
 }
 
 /* ---------------------------------------------------------------- 스택 */
@@ -762,7 +795,7 @@ function layoutStacks(pageIdx) {
     list.forEach((o, i) => { o.stackOrder = i; });
     const a = list[0];
     let y = a.at.y;
-    list.forEach(o => { o.at.x = a.at.x; o.at.y = y; y += effSize(o).h + STACK_GAP; });
+    list.forEach(o => { o.at.x = a.at.x; o.at.y = y; y += effSize(o).h * btnScale(effDisplay(o)) + STACK_GAP; });   // 그리는 크기(btnScale)로 쌓는다
   });
 }
 /* validate.mjs 는 같은 스택의 size 를 JSON 동일성으로 본다 → 합류 시 앵커 크기로 맞춘다 */
@@ -1021,6 +1054,7 @@ function startMove(e) {
   if (el.classList.contains("global")) return;
   const id = el.dataset.id, pageIdx = +el.dataset.page, o = findObj(id);
   if (!o) return;
+  blurField();
   S.selId = id; S.selG = null; hideCtx();
   $$("#spread .obj").forEach(x => x.classList.toggle("sel", x.dataset.id === id));
   renderInspector();
@@ -1112,10 +1146,16 @@ function matchByName(cands, title) {
   return null;
 }
 /* askCache: 같은 이름을 여러 번 물어보지 않도록 (초안 만들기에서 「도움 영상」이 두 쪽에 있을 때 등) */
+/* 자료코드로 못 고르면 확장자로 — 교과 설정의 buttons[].extensions (「교과 공통(기본)」, 2026-12-16). 없으면 「자료」 */
+function byExtension(ext) {
+  const e = String(ext || "").toLowerCase();
+  const b = e && (S.profile.buttons || []).find(b => (b.extensions || []).includes(e));
+  return b ? b.id : etcId();
+}
 async function resolveButton(p, askCache) {
-  if (!p.ok) return etcId();
+  if (!p.ok) return byExtension(p.ext);
   const c = candidatesForCode(p.code);
-  if (c.length === 0) return etcId();
+  if (c.length === 0) return byExtension(p.ext);
   if (c.length === 1) return c[0].id;
   const byName = matchByName(c, p.title);
   if (byName) return byName;
@@ -1139,6 +1179,7 @@ function linkFileToObject(o, pageIdx, f) {
   S.assetFiles[asset.path] = f;
   o.asset = keepCms(o.asset, asset);
   o.label = (p.ok ? p.title : f.name.replace(/\.[^.]+$/, "")).slice(0, LABEL_MAX);
+  { const t = titleFromName(f.name, o.label); if (t) o.title = t; else delete o.title; }
   S.selId = o.id; S.selG = null;
   touch(pageIdx); renderAll();
   setStatus(`「${(btnDef(o.buttonId) || {}).label || o.label}」에 연결 ← ${f.name}`, "ok");
@@ -1162,6 +1203,7 @@ async function dropFiles(files, pageIdx, x, y) {
       asset
     });
     if (!o) continue;
+    { const t = titleFromName(f.name, o.label); if (t) o.title = t; }
     n++;
     /* 여러 파일을 한 번에 끌어놓으면 같은 stackId (스키마 주석대로) */
     if (files.length > 1) {
@@ -1205,7 +1247,70 @@ function chooseButton(cands, parsed) {
   });
 }
 
-/* ---------------------------------------------------------------- v0.8 자료 폴더로 초안 만들기
+/* 고른 파일을 이 브라우저가 읽을 수 있는지 (2026-12-17) — 이 회사 PC 엣지는 고른 파일·폴더를 모두 못 읽는다(NotReadableError).
+   이름만 보고 넘어가면 한참 뒤(변환·열기)에야 엉뚱한 오류가 나므로, 고를 때 앞부분을 조금 읽어 본다 */
+const UNREADABLE = "이 브라우저가 고른 파일을 읽지 못합니다. 회사 보안 설정이 이 브라우저의 파일 읽기를 막고 있을 수 있습니다 — 크롬으로 열어 주세요.";
+async function canRead(f) { try { await f.slice(0, 16).arrayBuffer(); return true; } catch (_) { return false; } }
+async function readableOrWarn(f) { if (await canRead(f)) return true; toast(UNREADABLE, true); return false; }
+
+/* 폴더에서 교과서 PDF 고르기 (2026-12-17) — 회사 PC 보안으로 크롬에서 PDF 파일 고르기가 막히고 폴더 고르기만 된다.
+   폴더 안(하위 폴더 포함)의 PDF 가 하나면 바로, 여러 개면 고르는 창(큰 파일부터). 없으면 알리고 null */
+async function choosePdf(files) {
+  const f = await choosePdfName(files);
+  if (!f) return null;
+  const why = await pdfProblem(f);
+  if (why) { toast(why, true); return null; }
+  return f;
+}
+/* 고른 PDF 를 열 수 있는지 앞부분만 보고 판단 — 못 열면 까닭(문장), 열 수 있으면 null (2026-12-17)
+   문서 보안 프로그램(DRM)이 걸린 파일은 디스크에 암호화되어 있어 브라우저엔 「%PDF」 로 시작하지 않는 내용이 보인다 */
+async function pdfProblem(f) {
+  let head;
+  try { head = new Uint8Array(await f.slice(0, 1024).arrayBuffer()); } catch (_) { return UNREADABLE; }
+  const s = String.fromCharCode.apply(null, head);
+  if (!s.includes("%PDF")) return `「${f.name}」 파일은 열 수 있는 PDF가 아닙니다. 문서 보안 프로그램으로 잠긴(암호화된) 파일이면 보안을 푼 PDF로 다시 저장해 고르세요.`;
+  return null;
+}
+/* PDF 를 열다 실패했을 때 까닭 — pdf.js 오류 이름으로 (2026-12-17) */
+function pdfOpenError(e, name) {
+  const n = e && e.name;
+  if (n === "NotReadableError") return UNREADABLE;
+  if (n === "PasswordException") return `「${name}」 파일에 암호가 걸려 있어 열지 못했습니다. 암호를 푼 PDF로 다시 저장해 고르세요.`;
+  if (n === "InvalidPDFException") return `「${name}」 파일을 PDF로 읽지 못했습니다. 문서 보안 프로그램으로 잠긴 파일이거나 손상된 파일일 수 있습니다.`;
+  return `「${name}」 파일을 열지 못했습니다 — ${e && e.message || e}`;
+}
+function choosePdfName(files) {
+  const pdfs = Array.from(files || []).filter(f => /\.pdf$/i.test(f.name) && !DRAFT_SKIP.test(f.name))
+    .sort((a, b) => b.size - a.size);
+  if (!pdfs.length) { toast("고른 폴더에 PDF 파일이 없습니다. 교과서 PDF가 든 폴더를 골라 주세요.", true); return Promise.resolve(null); }
+  if (pdfs.length === 1) return Promise.resolve(pdfs[0]);
+  return new Promise(resolve => {
+    const back = document.createElement("div");
+    back.className = "modal-back";
+    back.innerHTML = `
+      <div class="modal">
+        <h3>교과서 PDF 고르기</h3>
+        <p>폴더에 PDF가 ${pdfs.length}개 있습니다. 교과서 PDF를 골라 주세요.</p>
+        <div class="opts"></div>
+        <div class="foot"><button class="t" data-cancel>취소</button></div>
+      </div>`;
+    const opts = $(".opts", back);
+    opts.style.cssText = "max-height:50vh;overflow-y:auto";
+    pdfs.forEach(f => {
+      const b = document.createElement("button");
+      b.className = "t"; b.dataset.pdf = f.name;
+      const dir = (f.webkitRelativePath || "").split("/").slice(1, -1).join("/");
+      b.innerHTML = `<b>${escapeHtml(f.name)}</b> <span class="muted">${(f.size / 1048576).toFixed(1)}MB${dir ? " · " + escapeHtml(dir) : ""}</span>`;
+      b.onclick = () => { back.remove(); resolve(f); };
+      opts.appendChild(b);
+    });
+    $("[data-cancel]", back).onclick = () => { back.remove(); resolve(null); };
+    $("#modal-root").appendChild(back);
+    opts.firstChild.focus();
+  });
+}
+
+/* ---------------------------------------------------------------- v0.8 자료 폴더 지정하기
    쪽은 파일명 앞 숫자(교과서 쪽번호)가 정하고, 버튼 종류는 자료코드 + 이름이 정한다.
    ① 그 쪽에 같은 종류의 전역 버튼이 있으면 → 그 쪽 연결만 채운다
    ② 같은 종류의 빈 버튼(「버튼 세트 놓기」로 놓은 것)이 있으면 → 거기에 연결
@@ -1241,6 +1346,27 @@ async function draftTake(ctx, f, vname, src, box, ai) {
   if (bid == null) { ctx.skip(f, "자료 종류를 고르지 않았습니다"); return; }
   ctx.plan.push({ f, p, idx, printed, bid, vname, src, box, ai: ai || null });
 }
+/* 내용이 똑같은 파일(이름만 다른 사본)은 처음 것만 — 나머지는 결과 창 「붙이지 않은 파일」에 이유와 함께.
+   쪽번호 없는 파일(쪽 찾기로 가는 것)에만 쓴다 — 이름에 쪽이 있으면 같은 그림을 두 쪽에 일부러 넣었을 수 있다.
+   (2026-12-15 정보1: 띄어쓰기만 다른 사본 6쌍이 같은 쪽에 버튼 두 개씩 생겼다) */
+async function dropSameContent(files, ctx) {
+  const bySize = new Map();
+  for (const f of files) if (f.size > 0) { if (!bySize.has(f.size)) bySize.set(f.size, []); bySize.get(f.size).push(f); }
+  const drop = new Set();
+  const same = (a, b) => { if (a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };
+  for (const g of bySize.values()) {
+    if (g.length < 2) continue;
+    const bufs = await Promise.all(g.map(f => f.arrayBuffer().then(b => new Uint8Array(b), () => null)));
+    for (let i = 0; i < g.length; i++) {
+      if (drop.has(g[i]) || !bufs[i]) continue;
+      for (let j = i + 1; j < g.length; j++) {
+        if (drop.has(g[j]) || !bufs[j] || !same(bufs[i], bufs[j])) continue;
+        drop.add(g[j]); ctx.skip(g[j], `내용이 같은 파일이 이미 있습니다 — 「${g[i].name}」만 붙입니다`);
+      }
+    }
+  }
+  return files.filter(f => !drop.has(f));
+}
 async function draftFromFolder(fileList) {
   if (!S.book) return;
   const files = Array.from(fileList || []).filter(f => !DRAFT_SKIP.test(f.name));
@@ -1257,6 +1383,10 @@ async function draftFromFolder(fileList) {
     ctx.skip(f, "파일 이름 앞에 쪽번호가 없습니다");
   }
   /* 쪽번호 없는 파일 → 쪽 찾기 (draft-guess.js, 옵션 모듈). 지우면 위의 「쪽번호가 없어요」로 남는다 */
+  if (unnamed.length) {
+    const kept = await dropSameContent(unnamed, ctx);
+    unnamed.length = 0; unnamed.push(...kept);
+  }
   if (unnamed.length) {
     const got = await window.EbookDraftGuess.run(unnamed, __ebookCore);
     if (!got) unnamed.forEach(f => ctx.skip(f, "쪽 찾기를 그만두었습니다"));
@@ -1299,12 +1429,14 @@ async function placePlan(ctx, label) {
     const empty = page.objects.find(o => o.buttonId === bid && !(o.asset && o.asset.path));
     if (empty) {
       empty.asset = keepCms(empty.asset, asset); empty.label = label;
+      { const t = titleFromName(src || f.name, label); if (t) empty.title = t; else delete empty.title; }
       if (aiMarked(ai)) aiMark(idx, empty.id, ai, f.name);
       r.filled++; r.pages.add(idx); return;
     }
     // ③ 새 버튼
     const d = btnDef(bid) || {};
     const o = makeObject(bid, 0.07, 0.08, { label, assetKind: d.assetKind || "etc", asset });
+    { const t = titleFromName(src || f.name, label); if (t) o.title = t; }
     if (aiMarked(ai)) aiMark(idx, o.id, ai, f.name);
     (fresh[idx] = fresh[idx] || []).push(o);
     hints.push({ o, idx, file: f, box: box || null });
@@ -1631,6 +1763,7 @@ function renderInspector() {
     ${aiCardHtml(aiMarkOf(pageIdx, o.id))}
     <div class="card"><div class="ch">버튼</div><div class="cb">
     <div class="row"><label>버튼 이름</label><input type="text" id="f-label" maxlength="${LABEL_MAX}" value="${escapeHtml(o.label || "")}"></div>
+    <div class="row"><label>자료 이름</label><input type="text" id="f-title" maxlength="${TITLE_MAX}" value="${escapeHtml(o.title || "")}" placeholder="교사 화면 자료 창 제목에 붙음 (없어도 됨)"></div>
     <div class="row"><label>종류</label><select id="f-btn">
       ${(S.profile.buttons || []).map(b => `<option value="${b.id}" ${b.id === o.buttonId ? "selected" : ""}>${escapeHtml(b.label)}</option>`).join("")}
     </select></div>
@@ -1644,6 +1777,7 @@ function renderInspector() {
     <div class="card"><div class="ch">자료</div><div class="cb">
     <div class="row"><label>자료</label><span class="fileval ${fname ? "" : "none"}" title="${escapeHtml(fname || (o.asset && o.asset.cmsCode ? "CMS 코드만 있습니다. 인터넷이 없을 때 열 오프라인용 파일을 「파일 고르기」로 붙이세요" : "「파일 고르기」를 누르거나 파일을 버튼 위에 놓으세요"))}">${fname ? escapeHtml(fname) : o.asset && o.asset.cmsCode ? "파일 필요" : "아직 없음"}</span>
       <label class="t sm file" title="자료 파일을 골라 이 버튼에 연결합니다">파일 고르기<input type="file" id="f-file" hidden></label></div>
+    ${fname && window.EbookDocPreview ? `<div class="row"><label></label><button class="t sm" id="f-preview" title="이 버튼에 붙은 자료를 열어 봅니다">👁 자료 미리보기</button></div>` : ""}
     <div class="row"><label>CMS 코드</label><input type="text" id="f-cms" pattern="[0-9]*" value="${o.asset && o.asset.cmsCode ? o.asset.cmsCode : ""}" placeholder="숫자 또는 뷰어 주소 · 파일보다 먼저 넣어도 됩니다"></div>
     </div></div>
     <details class="adv" id="f-adv" ${inspAdvOpen ? "open" : ""}>
@@ -1683,6 +1817,7 @@ function renderInspector() {
     renderAll();
   };
   $("#f-label").onchange = e => commit("라벨 변경", x => x.label = e.target.value.slice(0, LABEL_MAX));
+  $("#f-title").onchange = e => commit("자료 이름 변경", x => { const v = e.target.value.trim().slice(0, TITLE_MAX); if (v) x.title = v; else delete x.title; });
   $("#f-btn").onchange = e => commit("버튼 변경", x => {
     x.buttonId = e.target.value;
     const nd = btnDef(x.buttonId) || {};
@@ -1722,6 +1857,8 @@ function renderInspector() {
     const now = findObj(S.selId);
     if (v && now && now.asset && !now.asset.path) setStatus("CMS 코드를 넣었습니다 — 인터넷이 없을 때 열 오프라인용 파일을 「파일 고르기」로 붙이세요", "warn");
   };
+  const pv = $("#f-preview");
+  if (pv) pv.onclick = () => previewAsset(o.label || (btnDef(o.buttonId) || {}).label || "자료", o.asset);
   $("#f-file").onchange = e => {   // 16 — 끌어 놓기 대신 파일 고르기 창으로 연결
     const f = e.target.files[0]; e.target.value = "";
     if (f) linkFileToObject(findObj(S.selId), findPageOf(S.selId), f);
@@ -1734,6 +1871,32 @@ function renderInspector() {
   if (un) un.onclick = () => commit("스택 빼기", x => { leaveStack(x, findPageOf(x.id)); x.at.x += 0.03; });
   $("#f-del").onclick = () => deleteSelected();
   $("#f-global").onclick = () => promoteToGlobal(findObj(S.selId));
+}
+/* 2026-12-13 속성 패널 「자료 미리보기」 — common/doc-preview.js. 한글·PPT 는 빠른 미리보기(모양이 다를 수 있음) */
+async function previewAsset(label, asset) {
+  const path = asset && asset.path;
+  let f = path && S.assetFiles[path];
+  if (!f && path && S.assetBase) {     // 주소로 연 프로젝트 — 자료는 열 때 서버에서 읽는다
+    const r = await fetch(S.assetBase + path.split("/").map(encodeURIComponent).join("/")).catch(() => null);
+    if (r && r.ok) f = new File([await r.blob()], path.split("/").pop(), { type: r.headers.get("content-type") || "" });
+  }
+  const name = path ? path.split("/").pop() : "";
+  const back = document.createElement("div");
+  back.className = "modal-back";
+  back.innerHTML = `<div class="modal dp-modal"><div class="dp-head"><h3>${escapeHtml(label)}</h3><span class="muted dp-name">${escapeHtml(name)}</span><span style="flex:1"></span><button class="t" data-x>닫기</button></div>
+    <p class="dp-note" hidden></p><div class="dp-body"></div></div>`;
+  $("#modal-root").appendChild(back);
+  const close = () => { back.remove(); document.removeEventListener("keydown", esc); };
+  const esc = e => { if (e.key === "Escape") close(); };
+  document.addEventListener("keydown", esc);
+  $("[data-x]", back).onclick = close;
+  back.addEventListener("pointerdown", e => { if (e.target === back) close(); });
+  const body = $(".dp-body", back), note = $(".dp-note", back);
+  if (!f) { body.innerHTML = `<div class="dp-msg">자료 원본이 이번 작업에 불려 있지 않습니다.<br>「자료 폴더 지정하기」로 같은 폴더를 한 번 더 고르면 열어 볼 수 있습니다.</div>`; return; }
+  body.innerHTML = `<div class="dp-msg">여는 중…</div>`;
+  const r = await window.EbookDocPreview.render(body, f, name);
+  if (!r.ok) { body.innerHTML = `<div class="dp-msg">${escapeHtml(r.error || "미리보기를 하지 못했습니다")}<br>원본 파일을 직접 열어 확인하세요.</div>`; return; }
+  if (r.quick) { note.textContent = r.note; note.hidden = false; }
 }
 /* 같은 스택은 size 가 JSON 수준에서 같아야 한다 (validate.mjs) */
 function syncStackSize(o) {
@@ -1933,16 +2096,24 @@ async function saveProject() {
   return true;
 }
 /* 열기 — 크롬·엣지는 고른 파일을 기억해 두었다가 「저장」 때 그 파일에 덮어쓴다 */
+/* 회사 보안 정책 등으로 새 고르기 창이 막히면, 막힌 뒤 곧바로 띄우는 예전 창도 브라우저가 조용히 막는다(사용자 클릭이 이미 쓰임)
+   → 알리고, 다음 「열기」부터는 예전 방식 창을 바로 띄운다 (2026-12-14, 회사 PC 엣지) */
+let pickerBlocked = false;
 async function openProject() {
-  if (typeof window.showOpenFilePicker !== "function") { $("#in-open").click(); return; }
+  if (pickerBlocked || typeof window.showOpenFilePicker !== "function") { $("#in-open").click(); return; }
   let h;
   try {
     [h] = await window.showOpenFilePicker({ id: "ebook-project", types: [{ description: "이북 프로젝트", accept: { "application/json": [".json"] } }] });
   } catch (e) {
     if (e && e.name === "AbortError") return;
-    $("#in-open").click(); return;
+    pickerBlocked = true;
+    toast(`파일 고르기 창이 열리지 않았습니다(${e && e.name || "오류"}: ${e && e.message || e}). 같은 버튼을 한 번 더 누르면 다른 방식으로 고릅니다`, true);
+    return;
   }
-  if (openProjectText(await (await h.getFile()).text())) { saveHandle = h; noteRecent(h); }
+  let text;
+  try { text = await (await h.getFile()).text(); }
+  catch (e) { toast(`「${h.name}」 파일을 읽지 못했습니다 — ${e && e.message || e}. 회사 보안 프로그램이 브라우저의 파일 읽기를 막는지 확인하세요`, true); return; }
+  if (openProjectText(text)) { saveHandle = h; noteRecent(h); }
 }
 /* 첫 화면 「최근 파일」 — 기억해 둔 파일을 고르기 창 없이 연다. 반환 = 열었는지 */
 async function openHandle(h) {
@@ -1985,6 +2156,43 @@ function openProjectText(t) {
   setStatus("열기 완료 — 「지면 폴더 불러오기」로 지면 이미지를 다시 붙이세요", "ok");
   if (window.EbookStart) window.EbookStart.close();   // 첫 화면에서 열었으면 닫는다
   return true;
+}
+/* 주소로 이어 열기 (2026-12-16 시연 준비) — 회사 PC 는 보안 프로그램이 브라우저의 파일 읽기를 막아
+   「열기」·「지면 폴더 불러오기」가 안 된다. 그래서 이 PC 안 웹 서버(127.0.0.1)에 둔 파일을 주소로 읽는다.
+   index.html?open=<프로젝트 .ebproj.json 주소>&pages=<지면 폴더 주소>&assets=<자료 폴더 주소>[&start=<지면 첫 장의 쪽 순번>]
+   자료는 미리 받아 두지 않고, 미리보기·교사 화면에서 열 때 그 주소로 읽는다 */
+async function openFromUrl(q) {
+  const abs = u => new URL(u, location.href).href, dir = u => abs(u).replace(/\/?$/, "/");
+  try {
+    setStatus("프로젝트를 여는 중…");
+    const r = await fetch(abs(q.get("open")));
+    if (!r.ok) throw new Error(`프로젝트 파일을 찾지 못했습니다 (${r.status})`);
+    if (!openProjectText(await r.text())) return;
+    S.assetBase = q.get("assets") ? dir(q.get("assets")) : null;
+    if (q.get("pages")) {
+      const base = dir(q.get("pages"));
+      const mr = await fetch(base + "master-index.json");
+      if (!mr.ok) throw new Error(`지면 폴더(master-index.json)를 찾지 못했습니다 (${mr.status})`);
+      const mi = await mr.json(), byName = {}, jobs = [];
+      const get = async (rel, name, type) => { const x = await fetch(base + rel); if (x.ok) byName[name] = new File([await x.blob()], name, { type }); };
+      Object.keys(mi.pages).forEach(k => {
+        const h = mi.pages[k].hash;
+        jobs.push(() => get(`master/${h}.webp`, h + ".webp", "image/webp"));
+        jobs.push(() => get(`text/${k}.json`, k + ".json", "application/json"));
+      });
+      for (let i = 0; i < jobs.length; i += 16) {
+        await Promise.all(jobs.slice(i, i + 16).map(f => f()));
+        setStatus(`지면 불러오는 중… ${Math.min(i + 16, jobs.length)} / ${jobs.length}`);
+      }
+      applyPipeline(mi, byName, Math.max(1, +(q.get("start") || 1)));
+    }
+    S.unsaved = false;
+    renderAll();
+    const nObj = Object.values(S.pages).reduce((n, p) => n + p.objects.length, 0);
+    setStatus(`열기 완료 — ${S.book.title} · 지면 ${Object.keys(S.bgFiles).length}장 · 버튼 ${nObj}개${S.assetBase ? " · 자료는 열 때 읽음" : ""}`, "ok");
+  } catch (err) {
+    toast(`주소로 열지 못했습니다 — ${err.message}. 시연용 서버(127.0.0.1)가 켜져 있는지 확인하세요.`, true);
+  }
 }
 /* schema 파일 구성 그대로 내보내기: book.json + pages/{index}.json + profiles/{id}.json
    2026-12-06 — 파일마다 내려받던 것을 폴더 구조 그대로 압축 파일 하나로 (작업자가 손으로 정리하지 않게) */
@@ -2140,14 +2348,14 @@ function applyPipeline(mi, byName, start) {
   return n;
 }
 
-/* ---------------------------------------------------------------- 교사 화면으로 보기 (시연 1부 → 2부)
+/* ---------------------------------------------------------------- 미리보기 (시연 1부 → 2부)
    뷰어를 새 창으로 열고, 뷰어가 "준비됨"을 보내면 프로젝트·지면 이미지·자료 원본을 넘긴다.
    파일(Blob)은 창끼리 그대로 복제되어 넘어간다 — 서버·저장 없이 지금 작업을 그대로 본다 */
 let previewWin = null;
 function openPreview() {
   const data = serialize();
   const [L, R] = spreadPages();
-  const msg = { type: "ebook-preview", project: data, bg: Object.assign({}, S.bgFiles), assets: Object.assign({}, S.assetFiles), goto: L || R || 1 };
+  const msg = { type: "ebook-preview", project: data, bg: Object.assign({}, S.bgFiles), assets: Object.assign({}, S.assetFiles), assetBase: S.assetBase || null, goto: L || R || 1 };
   const nBg = Object.keys(msg.bg).length, nAs = Object.keys(msg.assets).length;
   previewWin = window.open("../viewer/index.html#preview", "ebook-viewer");
   if (!previewWin) { toast("새 창이 막혔습니다 — 브라우저 주소창 오른쪽의 팝업 허용을 눌러 주세요", true); return; }
@@ -2157,7 +2365,7 @@ function openPreview() {
     previewWin.postMessage(msg, "*");
   };
   window.addEventListener("message", onMsg);
-  setStatus(`교사 화면 열기 — 지면 ${nBg}장 · 자료 ${nAs}개${nAs ? "" : " (자료 원본은 이번에 끌어다 놓은 것만 넘어갑니다)"}`, "ok");
+  setStatus(`교사 화면 열기 — 지면 ${nBg}장 · 자료 ${S.assetBase ? "서버 자료 폴더" : nAs + "개"}${nAs || S.assetBase ? "" : " (자료 원본은 이번에 끌어다 놓은 것만 넘어갑니다)"}`, "ok");
 }
 
 /* ---------------------------------------------------------------- 배선 */
@@ -2169,7 +2377,7 @@ function bind() {
   $("#btn-open").onclick = openProject;
   $("#in-open").onchange = e => {   // 파일 고르기 창을 못 쓰는 브라우저용 — 저장은 내려받기로
     const f = e.target.files[0]; if (!f) return;
-    f.text().then(t => { if (openProjectText(t)) saveHandle = null; });
+    f.text().then(t => { if (openProjectText(t)) saveHandle = null; }, () => toast(UNREADABLE, true));
     e.target.value = "";
   };
   $("#btn-undo").onclick = undo;
@@ -2196,7 +2404,7 @@ function bind() {
     e.target.value = "";
   };
   $("#in-pipeline").onchange = e => { if (e.target.files.length) loadPipeline(e.target.files); e.target.value = ""; };
-  $("#in-draft").onchange = e => { const fs = Array.from(e.target.files); e.target.value = ""; if (fs.length) draftFromFolder(fs); };
+  $("#in-draft").onchange = async e => { const fs = Array.from(e.target.files); e.target.value = ""; if (fs.length && await readableOrWarn(fs[0])) draftFromFolder(fs); };
   /* 더보기 메뉴 — 항목을 누르거나 바깥을 누르면 닫힌다 */
   const more = $("#more");
   if (more) {
@@ -2325,6 +2533,8 @@ function init() {
   bind();
   renderAll();
   setupPageDrops();
+  const q = new URLSearchParams(location.search);
+  if (q.get("open")) { openFromUrl(q); return; }                                     // 주소로 이어 열기 — 첫 화면 없이 바로 (2026-12-16)
   if (window.EbookStart) window.EbookStart.open({ launch: true });                 // 열 때마다 첫 화면 (2026-12-13)
   else if (!restored && window.EbookWizard) window.EbookWizard.open({ first: true });   // start.js 가 없으면 예전처럼 마법사부터
 }
@@ -2341,7 +2551,8 @@ window.__ebookCore = {
   onEdit: f => editListeners.push(f), spreadPages, findPageOf, toast,
   /* AI 자동 배치(ai-place.js) */
   placeAiResults: (items, sk) => placeAiResults(items, sk), aiPending: () => aiPending(), aiAdopt: (i, k) => aiAdopt(i, k), aiAdoptAll: () => aiAdoptAll(),
-  codeLabel: CODE_LABEL, exportSchemaFiles: () => exportSchemaFiles()
+  codeLabel: CODE_LABEL, exportSchemaFiles: () => exportSchemaFiles(), titleFromName,
+  choosePdf: fs => choosePdf(fs), readableOrWarn: f => readableOrWarn(f), pdfOpenError
 };
 /* 테스트 훅 (헤드리스 검증용) */
 window.__ebook = { S, openPreview, serialize, validateProject, placeButton, applyPageType, effSize, joinStack, stepPreset,

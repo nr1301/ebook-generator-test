@@ -42,7 +42,7 @@
           try {
             if (VID.test(r.content.ext)) r.match = await M.matchFrames(await R.videoFrames(r.file, 8, 6), P);
             else r.match = await M.matchImage(r.file, P);
-          } catch (e) { r.match = []; r.matchErr = /영상/.test(e.message) ? "이 브라우저에서 영상을 열지 못함" : "그림을 읽지 못함"; }
+          } catch (e) { r.match = []; r.matchErr = /영상/.test(e.message) ? "이 브라우저에서 영상을 열지 못함" : "그림을 읽지 못함"; r.matchErrDetail = String(e && e.message || e); }
           upd(G.estimate(pages, files()).results, false);
           await tick();
         }

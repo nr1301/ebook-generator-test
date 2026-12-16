@@ -134,6 +134,11 @@
             "description": "이 버튼 종류만 다른 크기를 쓸 때. 예를 들어 그림 보기는 지면 도판 위에 얹히므로 더 작게. 없으면 프로파일 defaultSize.",
             "$ref": "common.schema.json#/$defs/size"
           },
+          "extensions": {
+            "description": "이 버튼이 맡는 파일 확장자(소문자, 점 없이). 파일 이름에 자료코드가 없거나 이 교과에 없는 코드일 때 확장자로 버튼을 고른다 — 「교과 공통(기본)」처럼 교과 규칙 없이 만드는 교과 설정용 (2026-12-16).",
+            "type": "array",
+            "items": { "type": "string", "pattern": "^[a-z0-9]{1,8}$" }
+          },
           "fileCode": {
             "description": "파일명 규약의 자료코드. 파일을 끌어놓았을 때 어떤 버튼이 될지가 이 값으로 결정된다.",
             "type": "string",

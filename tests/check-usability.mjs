@@ -2,7 +2,7 @@
 import { chromium } from "playwright-core";
 import fs from "node:fs";
 import path from "node:path";
-import { OUT, EXE as EXE0, page as pageUrl, report } from "./_env.mjs";
+import { OUT, EXE as EXE0, page as pageUrl, report, SCIENCE2 } from "./_env.mjs";
 const DIR = OUT;
 const EXE = EXE0;
 const URL = pageUrl("index.html");
@@ -11,6 +11,7 @@ const ok = (name, cond, extra) => { out.push(`${cond ? "통과" : "실패"} · $
 
 const browser = await chromium.launch({ executablePath: EXE, headless: true });
 const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, acceptDownloads: true });
+await ctx.addInitScript({ path: SCIENCE2 });   // 과학2 를 기본 교과로 (시험 전용)
 const page = await ctx.newPage();
 const errs = [];
 page.on("pageerror", e => errs.push("pageerror: " + e.message));
@@ -85,6 +86,15 @@ ok("CMS 비우면 파일만 남음", a4 && a4.path && !a4.cmsCode, JSON.stringif
 await page.fill("#f-cms", "464200"); await page.dispatchEvent("#f-cms", "change");
 await page.screenshot({ path: path.join(DIR, "s2-main-1366.png") });
 
+// 3-2) 쪽 번호 칸으로 이동한 뒤 버튼을 누르고 Delete → 그 버튼이 지워짐 (2026-12-16 시연 점검: 칸에 커서가 남아 Delete 가 안 먹던 것)
+{
+  const [pi, pp, n0] = await page.evaluate(() => { const S = window.__ebook.S; const k = Object.keys(S.pages).find(k => S.pages[k].objects.length); return [+k, S.pages[k].printedPage, S.pages[k].objects.length]; });
+  await page.fill("#nav-goto", String(pp)); await page.press("#nav-goto", "Enter"); await page.waitForTimeout(200);
+  await page.locator(`.obj[data-page="${pi}"]`).first().click(); await page.keyboard.press("Delete"); await page.waitForTimeout(200);
+  const n1 = await page.evaluate(k => window.__ebook.S.pages[k].objects.length, pi);
+  ok("쪽 번호로 이동 → 버튼 누르고 Delete 로 지움", n1 === n0 - 1, `${n0} → ${n1}`);
+  await page.keyboard.press("Control+z"); await page.waitForTimeout(200);
+}
 // 4) 알림 시간 — 긴 문장은 오래, 누르면 닫힘
 const dur = await page.evaluate(async () => {
   const core = window.__ebookCore;
@@ -161,6 +171,21 @@ await page.screenshot({ path: path.join(DIR, "s4-main-1920.png") });
 const g = await ctx.newPage();
 await g.goto(pageUrl("guide.html"));
 await g.screenshot({ path: path.join(DIR, "s5-guide.png"), fullPage: true });
+
+/* 자리 잡기: 큰 제목 두 낱말 사이 틈도 글자 자리로 본다 (2026-12-16 정보1 9쪽 「컴퓨팅 시스템」 사이에 버튼이 들어감) */
+const gap = await page.evaluate(() => {
+  const A = window.EbookAutoPlace; if (!A) return null;
+  const words = [{ t: "컴퓨팅", b: [0.538, 0.121, 0.163, 0.077] }, { t: "시스템", b: [0.756, 0.121, 0.163, 0.077] }];
+  const r = [0.706, 0.1757, 0.73, 0.193];
+  return { word: A._onText(words, r), line: A._onText(A._textBoxes(words, A._lines(words)), r) };
+});
+ok("자리 잡기: 제목 낱말 사이 틈도 글자로 봄", gap && !gap.word && gap.line, JSON.stringify(gap));
+/* 자료 이름 — 파일 이름 속 제목, 이름이 코드뿐이면 없음 (2026-12-16 나리님) */
+const tn = await page.evaluate(() => { const f = window.__ebookCore.titleFromName; return [
+  f("미래엔_정보_개념정리_Ⅰ-1-01. 컴퓨팅 시스템의 구성.hwp", "개념 정리"), f("프로젝트보고서_02.맛집지도만들기.hwp", "프로젝트 보고서"),
+  f("수행평가 활동지_Ⅴ단원_디지털 윤리 토의.hwp", "수행평가 활동지"), f("MINani10100.mp4", "애니메이션"),
+  f("[미래엔] 중학교 정보 1-1-1단원.pptx", "수업 PPT"), f("16_WS_탐구 활동지.hwp", "탐구 활동지")]; });
+ok("자료 이름: 파일 이름 속 제목, 코드·단원 번호뿐인 이름은 없음", JSON.stringify(tn) === JSON.stringify(["컴퓨팅 시스템의 구성", "맛집지도만들기", "디지털 윤리 토의", null, null, null]), JSON.stringify(tn));
 
 ok("콘솔 오류 없음", errs.length === 0, errs.join(" | "));
 report(out);

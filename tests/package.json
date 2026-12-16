@@ -9,7 +9,9 @@
     "test:cms": "node check-cms-autosave.mjs",
     "test:design": "node check-design.mjs",
     "test:ai": "node check-ai.mjs",
-    "test:start": "node check-start.mjs"
+    "test:start": "node check-start.mjs",
+    "test:preview": "node check-preview.mjs",
+    "test:single": "node check-single.mjs"
   },
   "devDependencies": {
     "playwright-core": "1.65.2"

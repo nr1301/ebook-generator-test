@@ -6,7 +6,7 @@ import { chromium } from "playwright-core";
 import fs from "node:fs";
 import path from "node:path";
 import http from "node:http";
-import { ROOT, OUT, EXE, page as pageUrl, report } from "./_env.mjs";
+import { ROOT, OUT, EXE, page as pageUrl, report, SCIENCE2 } from "./_env.mjs";
 const out = []; const ok = (n, c, x) => out.push(`${c ? "통과" : "실패"} · ${n}${x ? " — " + x : ""}`);
 
 // ---- 준비: 시험용 PDF(12~15쪽, 꼬리말 쪽번호) · 자료 폴더(영문 이름 — 헤드리스는 한글 폴더면 파일이 비어 들어감)
@@ -27,6 +27,7 @@ const b = await chromium.launch({ executablePath: EXE });
 }
 
 const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
+await ctx.addInitScript({ path: SCIENCE2 });   // 과학2 를 기본 교과로 (시험 전용)
 const p = await ctx.newPage(); const errs = [];
 p.on("dialog", d => d.accept()); p.on("pageerror", e => errs.push(e.message)); p.on("console", m => m.type() === "error" && errs.push(m.text()));
 await p.goto(pageUrl("index.html"));
@@ -135,7 +136,97 @@ ok("Esc → 닫히고 작업 그대로", !(await p.$(".start-back")) && await p.
   await h.click(".st-rc[data-id]");
   await h.waitForSelector(".start-back", { state: "detached", timeout: 5000 });
   ok("카드 누르면 고르기 창 없이 열림", await h.evaluate(() => window.__ebook.S.book.title) === "최근 파일 시험본");
+  // ---- 6. 주소로 이어 열기 (회사 PC 는 파일 읽기가 막혀 이 PC 안 서버 주소로 연다, 2026-12-16)
+  const UD = path.join(OUT, "url-open"); fs.mkdirSync(path.join(UD, "docs"), { recursive: true });
+  const pj = await h.evaluate(() => { window.__ebookCore.newProject({ title: "주소로 연 시험본", pageCount: 4, offset: 0, bookId: "url-test", profile: JSON.parse(JSON.stringify(window.DEFAULT_PROFILE)) }); return window.__ebook.serialize(); });
+  fs.writeFileSync(path.join(UD, "t.ebproj.json"), JSON.stringify(pj));
+  fs.writeFileSync(path.join(UD, "docs", "a.txt"), "자료 내용");
+  const u = await ctx.newPage(); u.on("pageerror", e => errs.push("url: " + e.message));
+  const rel = path.relative(ROOT, UD).split(path.sep).join("/");
+  await u.goto(`http://127.0.0.1:${srv.address().port}/authoring/index.html?open=/${rel}/t.ebproj.json&assets=/${rel}/`);
+  await u.waitForFunction(() => /열기 완료 — 주소로 연 시험본/.test(document.body.innerText), null, { timeout: 10000 }).catch(() => {});
+  ok("주소로 이어 열기: 첫 화면 없이 그 프로젝트가 열림", !(await u.$(".start-back")) && await u.evaluate(() => window.__ebook.S.book.title) === "주소로 연 시험본");
+  ok("주소로 이어 열기: 자료 폴더 주소를 기억(자료는 열 때 읽음)", await u.evaluate(() => window.__ebook.S.assetBase) === `http://127.0.0.1:${srv.address().port}/${rel}/`);
+  await u.close();
   await h.close(); srv.close();
+}
+
+// ---- 7. 「교과 공통(기본)」 — 교과 규칙 없이도 만든다 (2026-12-16 나리님: 첫 화면엔 교과 공통·중학 정보만)
+{
+  const c7 = await b.newContext({ viewport: { width: 1440, height: 900 } });   // 과학2 를 싣지 않은 진짜 첫 화면
+  const q = await c7.newPage(); q.on("pageerror", e => errs.push("common: " + e.message));
+  await q.goto(pageUrl("index.html"));
+  await q.waitForSelector(".start-back");
+  const cards = await q.$$eval(".start-back .wiz-card", els => els.map(e => (e.classList.contains("on") ? "*" : "") + e.querySelector("b").textContent));
+  ok("첫 화면 교과 카드: 교과 공통(기본)이 먼저·기본, 그리고 중학 정보만", JSON.stringify(cards) === JSON.stringify(["*교과 공통(기본)", "중학 정보"]), JSON.stringify(cards));
+  await q.screenshot({ path: OUT + "/st7-common-cards.png" });
+  const CD = path.join(OUT, "common-files"); fs.mkdirSync(CD, { recursive: true });
+  const names = ["12_탐구 활동지.hwp", "12_수업 자료.pptx", "13_실험 과정.mp4", "13_세포 그림.png", "14_읽기 자료.pdf", "14_PT_단원 정리.pptx", "15_참고 사이트.url", "15_기타.zip"];
+  names.forEach(n => fs.writeFileSync(path.join(CD, n), "x " + n));
+  const got = await q.evaluate(async list => {
+    window.__ebookCore.newProject({ title: "공통 시험", pageCount: 4, offset: 11, bookId: "common-test", profile: JSON.parse(JSON.stringify(window.COMMON_PROFILE)) });
+    window.EbookStart && window.EbookStart.close();
+    return list;
+  }, names);
+  await q.setInputFiles("#in-draft", CD);
+  await q.waitForFunction(() => Object.values(window.__ebook.S.pages).reduce((n, p) => n + p.objects.length, 0) >= 8, null, { timeout: 15000 }).catch(() => {});
+  const objs = await q.evaluate(() => Object.values(window.__ebook.S.pages).flatMap(p => p.objects.map(o => `${p.printedPage}:${o.buttonId}:${o.label}`)).sort());
+  const want = ["12:doc:탐구 활동지", "12:slides:수업 자료", "13:figure:세포 그림", "13:video:실험 과정", "14:pdf:읽기 자료", "14:slides:단원 정리", "15:etc:기타", "15:link:참고 사이트"];
+  ok("교과 공통: 파일 종류로 버튼, 파일 이름 속 제목으로 버튼 이름", JSON.stringify(objs) === JSON.stringify(want), JSON.stringify(objs));
+  await c7.close();
+}
+
+// ---- 8. 교과서 PDF 는 폴더로 고른다 (2026-12-17 나리님: 회사 PC 크롬은 PDF 파일 고르기가 막히고 폴더 고르기만 됨)
+{
+  const c8 = await b.newContext({ viewport: { width: 1440, height: 900 } });
+  const q = await c8.newPage(); q.on("pageerror", e => errs.push("pdf-folder: " + e.message));
+  await q.goto(pageUrl("index.html"));
+  await q.waitForSelector(".start-back");
+  ok("PDF 칸은 폴더 고르기", await q.$eval("[data-in=pdf]", e => e.webkitdirectory));
+  const mk = (n, files) => { const d = path.join(OUT, n); fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d); files.forEach(([f, data]) => fs.writeFileSync(path.join(d, f), data)); return d; };
+  const pdf = fs.readFileSync(PDF);
+  // 없음 → 알림, 칸은 그대로
+  await q.setInputFiles("[data-in=pdf]", mk("pdf-none", [["메모.txt", "x"]]));
+  await q.waitForTimeout(300);
+  ok("PDF 없는 폴더 → 알림·칸 그대로", (await q.textContent("body")).includes("PDF 파일이 없습니다") && !(await q.$("[data-drop=pdf].ok")));
+  // 하나 → 바로 들어감
+  await q.setInputFiles("[data-in=pdf]", mk("pdf-one", [["교과서 하나.pdf", pdf], ["메모.txt", "x"]]));
+  await q.waitForSelector("[data-drop=pdf].ok");
+  ok("PDF 하나인 폴더 → 바로 들어감", (await q.textContent("[data-drop=pdf]")).includes("교과서 하나.pdf") && !(await q.$(".modal-back")));
+  // 여럿 → 고르는 창(큰 파일부터) → 고른 것이 들어감
+  await q.setInputFiles("[data-in=pdf]", mk("pdf-two", [["부록.pdf", pdf.subarray(0, 2000)], ["본책.pdf", pdf]]));
+  await q.waitForSelector(".modal-back [data-pdf]");
+  const list = await q.$$eval(".modal-back [data-pdf]", els => els.map(e => e.dataset.pdf));
+  ok("PDF 여럿 → 고르는 창(큰 파일부터)", JSON.stringify(list) === JSON.stringify(["본책.pdf", "부록.pdf"]), JSON.stringify(list));
+  await q.screenshot({ path: OUT + "/st8-pdf-choose.png" });
+  await q.click(".modal-back [data-pdf='부록.pdf']");
+  await q.waitForFunction(() => document.querySelector("[data-drop=pdf]").textContent.includes("부록.pdf"));
+  ok("고른 PDF 가 들어감·창 닫힘", !(await q.$(".modal-back")));
+  // 문서 보안으로 잠긴 PDF(내용이 %PDF 로 시작하지 않음) → 고를 때 바로 까닭, 칸은 그대로(부록.pdf)
+  await q.setInputFiles("[data-in=pdf]", mk("pdf-drm", [["잠긴 교과서.pdf", Buffer.from("DRMONE" + "x".repeat(4000))]]));
+  await q.waitForTimeout(400);
+  ok("잠긴 PDF → 고를 때 「문서 보안」 까닭, 칸은 그대로", (await q.textContent("body")).includes("문서 보안 프로그램으로 잠긴") && (await q.textContent("[data-drop=pdf]")).includes("부록.pdf"));
+  // 고를 땐 PDF 로 보였는데 만들기에서 못 열면 → 마법사 PDF 칸을 다시 보이지 않고 첫 화면으로 돌아와 까닭
+  await q.evaluate(() => { window.showDirectoryPicker = async () => ({ kind: "directory", name: "x" }); });
+  await q.setInputFiles("[data-in=pdf]", mk("pdf-bad", [["깨진 교과서.pdf", Buffer.from("%PDF-1.4\n" + "x".repeat(4000))]]));
+  await q.waitForSelector("[data-drop=pdf].ok");
+  await q.click("[data-act=go]");
+  await q.waitForFunction(() => /첫 화면으로 돌아왔습니다/.test(document.body.innerText), null, { timeout: 15000 }).catch(() => {});
+  const back = await q.evaluate(() => ({ wiz: !!document.querySelector(".wiz"), start: !!document.querySelector(".start-back"), msg: [...document.querySelectorAll(".toast")].map(t => t.textContent).join(" / ") }));
+  ok("만들기에서 PDF 를 못 열면 → PDF 다시 고르기 창 없이 첫 화면, 까닭 알림", !back.wiz && back.start && /깨진 교과서\.pdf.*첫 화면으로 돌아왔습니다/.test(back.msg), JSON.stringify(back));
+  const goSt = await q.$eval("[data-act=go]", e => ({ dis: e.disabled, bg: getComputedStyle(e).backgroundColor, op: getComputedStyle(e).opacity, cls: e.className, focus: document.activeElement === e }));
+  ok("돌아온 뒤 「e-book 만들기」 다시 누를 수 있음", !goSt.dis, JSON.stringify(goSt));
+  await q.screenshot({ path: OUT + "/st8-pdf-fail.png" });
+  await q.evaluate(() => document.querySelectorAll(".toast").forEach(t => t.remove()));
+  // 새 프로젝트 마법사도 같은 방식
+  await q.evaluate(() => { window.EbookStart.close(); window.EbookWizard.open({}); });
+  await q.click(".wiz [data-act=next]");          // 1단계(교과) → 2단계(지면)
+  await q.waitForSelector(".wiz [data-in=pdf]", { state: "attached" });
+  ok("마법사 PDF 칸도 폴더 고르기", await q.$eval(".wiz [data-in=pdf]", e => e.webkitdirectory));
+  await q.setInputFiles(".wiz [data-in=pdf]", path.join(OUT, "pdf-one"));
+  await q.waitForFunction(() => /모두 \d+쪽/.test(document.querySelector(".wiz [data-p=drop]").textContent), null, { timeout: 15000 }).catch(() => {});
+  ok("마법사: 폴더 속 PDF 를 읽음", (await q.textContent(".wiz [data-p=drop]")).includes("교과서 하나.pdf"), await q.textContent(".wiz [data-p=drop]"));
+  await c8.close();
 }
 
 // ---- 6. 폰 폭 — 가로로 넘치지 않음

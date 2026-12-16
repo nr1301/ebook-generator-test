@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>e-book 생성기</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- 2026-12-06 디자인 개편 (Canva 방식 시안 「시안/캔바형_시안.html」): 파란 상단 / 아이콘 줄 / 왼쪽 패널(버튼·쪽·검증) / 작업 공간 / 속성.
+     id 는 예전 그대로 둔다 — app.js·wizard.js·measure.js 가 이 id 로 찾는다 -->
+<header id="topbar">
+  <div class="brand">e-book 생성기</div>
+  <div class="tools">
+    <button id="btn-new" class="t">새 프로젝트</button>
+    <button id="btn-open" class="t">열기</button>
+    <label class="t file" title="저장해 둔 지면 폴더(PDF이름_지면)를 다시 붙입니다">지면 폴더 불러오기<input type="file" id="in-pipeline" webkitdirectory directory multiple hidden></label>
+    <span class="sep"></span>
+    <label class="t file accent" title="자료를 모아 둔 폴더를 고르면 쪽마다 버튼을 붙입니다. 이름 앞에 쪽번호가 있으면 그대로(16_탐구 활동지.hwp → 16쪽), 없으면 내용·그림으로 쪽을 찾습니다">📂 자료 폴더 지정하기<input type="file" id="in-draft" webkitdirectory directory multiple hidden></label>
+    <button id="btn-preview" class="t" title="지금 작업을 교사용 뷰어로 엽니다">👁 미리보기</button>
+    <span class="sep"></span>
+    <button id="btn-undo" class="t ic" title="실행취소 (Ctrl+Z)">↶</button>
+    <button id="btn-redo" class="t ic" title="다시실행 (Ctrl+Shift+Z)">↷</button>
+  </div>
+  <span class="grow"></span>
+  <details id="more" class="more">
+    <summary class="t">더보기 ▾</summary>
+    <div class="menu" id="more-menu">
+      <a class="t" href="name-finder.html" target="_blank" title="파일 이름에 쪽번호가 없는 자료를 내용으로 찾아 규칙 이름으로 바꿔 줍니다 (시험 기능)">🔎 자료 이름 찾기 (쪽번호 없는 자료)</a>
+      <button id="btn-export" class="t" title="배포에 쓰는 파일을 압축 파일 하나로 내려받습니다. 개발 담당에게 그대로 보내면 됩니다">배포용 파일로 내보내기</button>
+      <label class="t file" title="지면 폴더 없이 그림 파일을 지금 펼침부터 차례로 붙입니다">지면 이미지 직접 넣기<input type="file" id="in-bg" accept="image/*" multiple hidden></label>
+      <label class="t file" title="개발 담당에게 받은 교과 설정 파일(.json)로 버튼 종류·색을 바꿉니다">교과 설정 바꾸기<input type="file" id="in-profile" accept=".json" hidden></label>
+    </div>
+  </details>
+  <span id="status" class="status">준비됨</span>
+  <button id="btn-save" class="t primary" title="Ctrl+S">저장</button>
+</header>
+
+<main id="app">
+  <nav id="rail">
+    <button class="ri on" data-pane="btns" title="버튼 목록 — 지면에 끌어다 놓습니다"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="8" height="7" rx="2"/><rect x="13" y="4" width="8" height="7" rx="2"/><rect x="3" y="13" width="8" height="7" rx="2"/><rect x="13" y="13" width="8" height="7" rx="2"/></svg>버튼</button>
+    <button class="ri" data-pane="pages" title="펼침 목록 — 누르면 그 쪽으로 갑니다"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 5h8v15H3zM13 5h8v15h-8z"/></svg>쪽</button>
+    <button class="ri" data-pane="check" title="배포 전에 고칠 것"><span class="bd" id="rail-bd" hidden></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>검증</button>
+    <a class="ri foot" href="guide.html" target="_blank" title="작업 순서와 키보드 단축키를 새 탭에서 봅니다"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7M12 17h.01"/></svg>가이드</a>
+  </nav>
+
+  <aside id="palette">
+    <div class="pane on" id="pane-btns">
+      <div class="ptitle"><h2>버튼 <span id="profile-name" class="hint"></span></h2>
+        <input type="search" id="pal-search" class="search" placeholder="⌕ 버튼 찾기">
+        <div class="hint">지면 위로 끌어다 놓으세요 · 마우스를 올리면 놓았을 때 모양</div></div>
+      <div id="palette-list"></div>
+      <div class="sec">공통 버튼 <span class="hint">모든 쪽 같은 자리</span></div>
+      <div id="global-list" class="global"></div>
+    </div>
+    <div class="pane" id="pane-pages">
+      <div class="ptitle"><h2>쪽 <span class="hint">누르면 그 쪽으로</span></h2></div>
+      <div id="spread-list"></div>
+    </div>
+    <div class="pane" id="pane-check">
+      <div class="ptitle"><h2>검증 <span class="hint">누르면 그 버튼으로</span></h2><div id="validate-sum" class="muted"></div></div>
+      <div id="validate" class="validate"></div>
+    </div>
+  </aside>
+
+  <section id="stage-wrap">
+    <div id="spread-nav">
+      <button id="nav-prev" class="t ic">◀</button>
+      <span id="spread-label">—</span>
+      <button id="nav-next" class="t ic">▶</button>
+      <label class="goto" title="교과서 쪽번호를 넣고 Enter 를 누르면 그 쪽으로 갑니다"><input type="number" id="nav-goto" placeholder="쪽 번호"><span class="gt"> 쪽으로 가기</span></label>
+      <span class="sep"></span>
+      <div id="pagetype-bar"></div>
+    </div>
+    <div id="stage">
+      <div id="spread">
+        <div class="page" data-side="L"><div class="page-bg"></div><div class="layer"></div><div class="page-no"></div></div>
+        <div class="page" data-side="R"><div class="page-bg"></div><div class="layer"></div><div class="page-no"></div></div>
+      </div>
+    </div>
+    <div id="stage-foot">
+      <span id="page-size-note" class="muted"></span>
+      <span class="grow"></span>
+      <label class="chk"><input type="checkbox" id="chk-grid"> 격자</label>
+      <label class="chk"><input type="checkbox" id="chk-safe" checked> 경계선</label>
+      <span class="sep"></span>
+      <button class="t ic" id="zoom-out" title="축소 (Ctrl+휠)">−</button>
+      <input type="range" id="zoom-range" min="50" max="400" step="10" value="100" title="화면에 맞춘 크기를 100%로 봅니다">
+      <button class="t ic" id="zoom-in" title="확대 (Ctrl+휠)">+</button>
+      <span id="zoom-val">100%</span>
+      <button class="t" id="zoom-fit" title="Ctrl+0">화면에 맞춤</button>
+    </div>
+  </section>
+
+  <aside id="inspector">
+    <div class="phead"><h2>속성</h2></div>
+    <div id="insp-empty" class="hint">지면의 버튼을 누르면 여기에 속성이 나옵니다</div>
+    <div id="insp-body" hidden></div>
+  </aside>
+</main>
+
+<div id="drop-veil" hidden><div>자료 파일을 지면 위에 놓으세요</div></div>
+<div id="modal-root"></div>
+<input type="file" id="in-open" accept=".json" hidden>
+
+<script src="profile.default.js"></script>
+<script src="profile.info1.js"></script>  <!-- 중학 정보 프로파일 — 마법사 교과 카드 -->
+<script src="vendor/pdf.min.js"></script>
+<script src="vendor/pdf.worker.min.js"></script>  <!-- file:// 에서 Worker 가 막혀 메인 스레드로 돌림 -->
+<script src="../common/mteacher-adapter.js"></script>
+<script src="../common/doc-preview.js"></script>  <!-- 자료 미리보기(한글·PPT 포함) — 지우면 속성 패널의 「자료 미리보기」만 사라짐 -->
+<script src="app.js"></script>
+<script src="pdf-ingest.js"></script>
+<script src="wizard.js"></script>
+<script src="start.js"></script>  <!-- 첫 화면 — 지우면 예전처럼 새 프로젝트 창이 바로 뜸 -->
+<script src="guess-read.js"></script>   <!-- v0.9 쪽 찾기 — 아래 다섯 줄을 지우면 초안 만들기는 쪽번호 있는 파일만 붙인다 -->
+<script src="guess-match.js"></script>  <!-- opencv.js 는 그림이 있을 때 draft-guess.js 가 그때 읽는다 -->
+<script src="guess.js"></script>
+<script src="guess-run.js"></script>
+<script src="draft-guess.js"></script>
+<script src="auto-place.js"></script>  <!-- v0.9 자리 잡기 — 지우면 새 버튼은 왼쪽 위에 쌓인다 -->
+<script src="web-export.js"></script>  <!-- 웹 서비스용 폴더로 내보내기 (S3 올리기용) -->
+<script src="ai-place.js"></script>  <!-- AI 자동 배치 — 지우면 AI 기능만 사라짐 (기본 꺼짐, 키는 브라우저에만) -->
+<script>/* 프로그램 파일을 못 읽었을 때 알림 (2026-12-17) — 회사 PC 엣지는 file:// 에서 바깥 .js 를 막는다 */
+window.addEventListener("load", function () {
+  if (window.__ebookCore) return;
+  var d = document.createElement("div");
+  d.setAttribute("role", "alert");
+  d.style.cssText = "position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(15,23,42,.6);font:15px/1.6 sans-serif";
+  d.innerHTML = '<div style="background:#fff;border-radius:12px;padding:24px 28px;max-width:520px"><b style="font-size:17px">e-book 생성기 프로그램 파일을 읽지 못했습니다</b><p style="margin:10px 0 0">이 브라우저나 회사 보안 설정이 파일 읽기를 막고 있을 수 있습니다. 크롬으로 열어 보세요. 그래도 같으면 개발 담당에게 알려 주세요.</p></div>';
+  document.body.appendChild(d);
+});
+</script>
+</body>
+</html>

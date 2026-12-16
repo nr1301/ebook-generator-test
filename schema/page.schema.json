@@ -86,6 +86,12 @@
           "maxLength": 40
         },
 
+        "title": {
+          "description": "자료 이름. 교사 화면 자료 창 제목에 「버튼 이름 - 자료 이름」으로 뜬다(예: 애니메이션 - 우리 주변의 다양한 형태의 컴퓨팅 시스템). 저작기가 원래 파일 이름에서 뽑는다 — 이름이 코드뿐이면(MINani10100) 비운다. 사람이 고칠 수 있다(2026-12-16 나리님).",
+          "type": "string",
+          "maxLength": 80
+        },
+
         "assetKind": { "$ref": "common.schema.json#/$defs/assetKind" },
 
         "asset": {

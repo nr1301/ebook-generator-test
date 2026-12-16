@@ -13,6 +13,11 @@
    - 폴더에 바로 쓴다(File System Access — 크롬·엣지). 영상이 많아 수 GB 여도 메모리에 쌓지 않는다
    - 내보내기 전에 막는 것: 검증 오류, 이번 작업에 불러오지 않은 지면 이미지·자료 원본
    - 같은 책을 다시 내보내면 같은 이름 파일은 덮어쓴다. 예전에만 있던 파일은 지우지 않는다(삭제는 사람이)
+   - 한글 자료가 있으면 고른 폴더에 「한글 미리보기 PDF 만들기.bat」도 쓴다 (2026-12-13 결정 3·5)
+       브라우저는 한글을 띄울 수 없어 작업자가 한 번 두 번 누른다 → 한글을 한 번 띄워(「모두 허용」 1번) 자료마다
+       같은 이름 .preview.pdf 를 만든다. 교사 화면은 .preview.pdf 가 있으면 그것을 먼저 보여 준다(viewer.js).
+       한글 자동화 함정(RULES 2026-12-13): 창을 숨기면 확인 창이 안 보여 멈춤 → 창을 보이게 띄운다,
+       C:\dev 같은 폴더로 바로 저장하면 RPC_E_SERVERFAULT → 사용자 임시 폴더에 저장한 뒤 옮긴다, Quit 뒤에도 남는 한글은 정리한다
    ========================================================================= */
 (function () {
 "use strict";
@@ -94,6 +99,7 @@ async function run() {
       prog.step(done, bytes, path);
     }
     await writeFile(dir, "index.html", redirectHtml(S.book.title, id));
+    if (docCount(pl)) await writeFile(root, HWP_BAT, hwpBat());     // S3 에 올리는 books/<책ID> 밖(고른 폴더)에 둔다
   } catch (e) {
     prog.close();
     core.toast(`폴더에 쓰다가 멈췄습니다 (${done}/${pl.files.length}개) — ${e.message || e}. 폴더 권한·남은 디스크 공간을 확인하고 다시 하세요`, true);
@@ -113,6 +119,132 @@ async function writeFile(dir, path, v) {
   if (typeof v === "string") { await w.write(v); await w.close(); }
   else await v.stream().pipeTo(w);        // 큰 영상도 조금씩 (pipeTo 가 닫는다)
 }
+/* ---------------------------------------------------------------- 한글 → 미리보기 PDF (작업자 PC 에서 두 번 눌러 실행) */
+const HWP_BAT = "한글·PPT 미리보기 PDF 만들기.bat";
+const hwpCount = pl => pl.files.filter(([p]) => /\.hwpx?$/i.test(p)).length;
+const pptCount = pl => pl.files.filter(([p]) => /\.pptx?$/i.test(p)).length;   // 2026-12-14 — 파워포인트도 PDF (교사 PC 에 프로그램이 없어도 보이게)
+const docCount = pl => hwpCount(pl) + pptCount(pl);
+/* bat 앞부분(영문만 — cmd 는 bat 를 949 로 읽는다)이 자기 파일의 #PS-START 아래를 UTF-8 로 읽어 PowerShell 로 돌린다.
+   폴더 아래 모든 .hwp/.hwpx·.ppt/.pptx → 같은 이름 .preview.pdf (이미 있고 원본보다 새것이면 건너뜀) */
+const HWP_PS = String.raw`
+$ErrorActionPreference = 'Stop'
+$root = $env:EBOOK_ROOT
+Write-Host ''
+Write-Host '한글·파워포인트 자료 미리보기 PDF 만들기 - 교사 화면이 원본 모양 그대로 보여 주게 합니다 (교사 PC 에 프로그램이 없어도 보임)'
+Write-Host ('폴더: ' + $root)
+& {
+Write-Host ''
+Write-Host '[한글]'
+$todo = @(Get-ChildItem -LiteralPath $root -Recurse -File | Where-Object { $_.Extension -match '^\.hwpx?$' } | Where-Object {
+  $pdf = Join-Path $_.DirectoryName ($_.BaseName + '.preview.pdf')
+  -not (Test-Path -LiteralPath $pdf) -or (Get-Item -LiteralPath $pdf).LastWriteTime -lt $_.LastWriteTime })
+if ($todo.Count -eq 0) { Write-Host '새로 만들 한글 PDF 가 없습니다 (없거나 모두 만들어져 있음).'; return }
+Write-Host ('만들 것: ' + $todo.Count + '개')
+$before = @(Get-Process Hwp -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
+try { $hwp = New-Object -ComObject HWPFrame.HwpObject }
+catch { Write-Host '한글 프로그램을 찾지 못했습니다 - 한글(한컴오피스)이 깔린 PC 에서 다시 실행하세요.'; return }
+$mine = @(Get-Process Hwp -ErrorAction SilentlyContinue | Where-Object { $before -notcontains $_.Id } | ForEach-Object { $_.Id })
+$tmp = Join-Path $env:TEMP ('ebook-hwp-pdf-' + $PID)
+New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+$ok = 0; $fail = @()
+try {
+  $hwp.XHwpWindows.Item(0).Visible = $true
+  Write-Host ''
+  Write-Host '★ 한글 창에 「모두 허용」 확인 창이 뜨면 눌러 주세요 (한 번만 누르면 나머지는 자동입니다).'
+  Write-Host ''
+  $i = 0
+  foreach ($f in $todo) {
+    $i++
+    $pdf = Join-Path $f.DirectoryName ($f.BaseName + '.preview.pdf')
+    $t = Join-Path $tmp ([string]$i + '.pdf')
+    $fmt = 'HWP'; if ($f.Extension -match 'x$') { $fmt = 'HWPX' }
+    try {
+      if (-not $hwp.Open($f.FullName, $fmt, 'forceopen:true')) { throw '파일을 열지 못함' }
+      [void]$hwp.SaveAs($t, 'PDF', '')
+      $hwp.Clear(1)
+      if (-not (Test-Path -LiteralPath $t)) { throw 'PDF 가 생기지 않음' }
+      Move-Item -LiteralPath $t -Destination $pdf -Force
+      $ok++
+      Write-Host ('[' + $i + '/' + $todo.Count + '] ' + $f.Name)
+    } catch {
+      $fail += ($f.Name + ' - ' + $_.Exception.Message)
+      Write-Host ('[' + $i + '/' + $todo.Count + '] 실패: ' + $f.Name + ' - ' + $_.Exception.Message)
+      try { $hwp.Clear(1) } catch {}
+    }
+  }
+} finally {
+  try { $hwp.Quit() } catch {}
+  Start-Sleep -Seconds 1
+  foreach ($id in $mine) { Stop-Process -Id $id -Force -ErrorAction SilentlyContinue }
+  Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
+}
+Write-Host ''
+Write-Host ('끝: ' + $ok + '개 만듦' + $(if ($fail.Count) { ', 실패 ' + $fail.Count + '개' } else { '' }))
+$fail | ForEach-Object { Write-Host ('  - ' + $_) }
+if ($ok) { Write-Host '만든 .preview.pdf 는 자료 옆에 있습니다.' }
+}
+# ---- 파워포인트 (2026-12-14): .ppt/.pptx -> .preview.pdf. 애니메이션은 빠지고 슬라이드 모양 그대로
+& {
+Write-Host ''
+Write-Host '[파워포인트]'
+$todo = @(Get-ChildItem -LiteralPath $root -Recurse -File | Where-Object { $_.Extension -match '^\.pptx?$' } | Where-Object {
+  $pdf = Join-Path $_.DirectoryName ($_.BaseName + '.preview.pdf')
+  -not (Test-Path -LiteralPath $pdf) -or (Get-Item -LiteralPath $pdf).LastWriteTime -lt $_.LastWriteTime })
+if ($todo.Count -eq 0) { Write-Host '새로 만들 파워포인트 PDF 가 없습니다 (없거나 모두 만들어져 있음).'; return }
+Write-Host ('만들 것: ' + $todo.Count + '개')
+$before = @(Get-Process POWERPNT -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
+try { $ppt = New-Object -ComObject PowerPoint.Application }
+catch { Write-Host '파워포인트를 찾지 못했습니다 - 파워포인트가 깔린 PC 에서 다시 실행하세요.'; return }
+$tmp = Join-Path $env:TEMP ('ebook-ppt-pdf-' + $PID)
+New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+$ok = 0; $fail = @(); $i = 0
+try {
+  foreach ($f in $todo) {
+    $i++
+    $pdf = Join-Path $f.DirectoryName ($f.BaseName + '.preview.pdf')
+    $t = Join-Path $tmp ([string]$i + '.pdf')
+    $p = $null
+    try {
+      $p = $ppt.Presentations.Open($f.FullName, -1, 0, 0)     # 읽기 전용 · 창 없이
+      $p.SaveAs($t, 32)                                       # 32 = PDF
+      $p.Close(); $p = $null
+      if (-not (Test-Path -LiteralPath $t)) { throw 'PDF 가 생기지 않음' }
+      Move-Item -LiteralPath $t -Destination $pdf -Force
+      $ok++
+      Write-Host ('[' + $i + '/' + $todo.Count + '] ' + $f.Name)
+    } catch {
+      $fail += ($f.Name + ' - ' + $_.Exception.Message)
+      Write-Host ('[' + $i + '/' + $todo.Count + '] 실패: ' + $f.Name + ' - ' + $_.Exception.Message)
+      if ($p) { try { $p.Close() } catch {} }
+    }
+  }
+} finally {
+  if (-not $before.Count) { try { $ppt.Quit() } catch {} }     # 원래 켜 두었던 파워포인트는 닫지 않는다
+  [void][Runtime.InteropServices.Marshal]::ReleaseComObject($ppt)
+  Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
+}
+Write-Host ''
+Write-Host ('끝: ' + $ok + '개 만듦' + $(if ($fail.Count) { ', 실패 ' + $fail.Count + '개' } else { '' }))
+$fail | ForEach-Object { Write-Host ('  - ' + $_) }
+}
+Write-Host ''
+Write-Host '다 됐습니다. 만든 .preview.pdf 는 자료 옆에 있습니다. books 폴더를 S3 에 다시 올리세요.'
+`;
+function hwpBat() {
+  const head = [
+    "@echo off",
+    "rem e-book generator: HWP and PPT -> .preview.pdf (runs the PowerShell part at the end of this file)",
+    'set "EBOOK_ROOT=%~dp0"',
+    'set "EBOOK_SELF=%~f0"',
+    `powershell -NoProfile -ExecutionPolicy Bypass -Command "$t=[IO.File]::ReadAllText($env:EBOOK_SELF,[Text.Encoding]::UTF8); iex $t.Substring($t.IndexOf([char]10+'#PS-START')+1)"`,
+    "echo.",
+    "pause",
+    "exit /b",
+    "#PS-START"
+  ];
+  return (head.join("\n") + HWP_PS).replace(/\r?\n/g, "\r\n");
+}
+
 function redirectHtml(title, id) {
   const t = esc(title || id);
   return `<!DOCTYPE html>
@@ -206,6 +338,12 @@ function done_(id, pl, total, rootName) {
       <li><code>viewer/</code> · <code>common/</code> 이 S3 에 아직 없으면 제출 묶음의 「S3 업로드용」 폴더에서 한 번만 올립니다.</li>
       <li>선생님 주소: <code>(S3 주소)/viewer/index.html?book=../books/${esc(id)}/</code></li>
     </ol>
+    ${docCount(pl) ? `<h4>한글·파워포인트 자료 미리보기 (올리기 전에)</h4>
+    <ol class="web-steps">
+      <li><b>${esc(rootName)}</b> 폴더의 <b>${esc(HWP_BAT)}</b>을 두 번 누릅니다 (한글·파워포인트가 깔린 PC).</li>
+      <li>${hwpCount(pl) ? "한글 창에 「모두 허용」 확인 창이 뜨면 한 번 누릅니다. " : ""}${[hwpCount(pl) ? `한글 ${hwpCount(pl)}개` : "", pptCount(pl) ? `파워포인트 ${pptCount(pl)}개` : ""].filter(Boolean).join("·")}가 PDF 로 바뀌어 자료 옆에 놓입니다.</li>
+      <li>그다음 위 1번대로 올립니다. 이 PDF 가 있으면 선생님 화면이 원본 모양 그대로 보여 줍니다 — 선생님 PC 에 한글·파워포인트가 없어도 됩니다(없으면 모양이 다를 수 있는 빠른 미리보기). 파워포인트 PDF 에는 애니메이션이 빠집니다.</li>
+    </ol>` : ""}
     <p class="muted">같은 책을 다시 내보내면 바뀐 파일만 덮어씁니다. 지운 자료의 옛 파일은 폴더에 남으니 필요하면 직접 지우세요.</p>
     <div class="foot"><button class="t primary" data-ok>확인</button></div></div>`;
   $("[data-ok]", back).onclick = () => back.remove();
@@ -221,5 +359,5 @@ function mount() {
   after.insertAdjacentElement("beforebegin", b);
 }
 document.addEventListener("DOMContentLoaded", mount);
-window.EbookWebExport = { run, plan, relink, _redirectHtml: redirectHtml };
+window.EbookWebExport = { run, plan, relink, _redirectHtml: redirectHtml, _hwpBat: hwpBat, HWP_BAT };
 })();

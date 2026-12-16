@@ -1,11 +1,12 @@
 // 2026-12-06 CMS 코드 먼저 넣기(공통 버튼·초안) + 6번 자동 저장 확인
 import { chromium } from "playwright-core";
 import fs from "node:fs";
-import { OUT, EXE, page as pageUrl, report } from "./_env.mjs";
+import { OUT, EXE, page as pageUrl, report, SCIENCE2 } from "./_env.mjs";
 const DIR = OUT;
 const out = []; const ok = (n, c, x) => out.push(`${c ? "통과" : "실패"} · ${n}${x ? " — " + x : ""}`);
 const b = await chromium.launch({ executablePath: EXE });
-const p = await (await b.newContext()).newPage(); const errs = [];
+const c0 = await b.newContext(); await c0.addInitScript({ path: SCIENCE2 });   // 과학2 를 기본 교과로 (시험 전용)
+const p = await c0.newPage(); const errs = [];
 p.on("pageerror", e => errs.push(e.message)); p.on("console", m => m.type() === "error" && errs.push(m.text()));
 await p.goto(pageUrl("index.html"));
 

@@ -4,128 +4,546 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>이북 생성기 가이드</title>
+<!-- 2026-12-14 다시 짬: 영역은 위 탭, 영역 안 단계는 카드(왼쪽 설명 · 오른쪽 예시 화면) + 좌우 넘기기 + 아래 단계 탭.
+     그림은 guide-img/ — tests 에서 npm run guide 를 돌리면 실제 생성기로 다시 찍어 바꾼다(시연용 지면 8쪽). -->
 <style>
-  :root{--ink:#1d2230;--dim:#5d6678;--line:#dfe3ea;--accent:#2f6bff;--bg:#fff;--soft:#f5f7fa}
+  :root{--ink:#191c24;--sub:#4a5162;--dim:#7a8293;--line:#e3e6ec;--soft:#f4f5f8;--card:#f6f7f9;--blue:#3d5afe;--blue-soft:#eef1ff;--ok:#12805c}
   *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.7 "Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif}
-  main{max-width:860px;margin:0 auto;padding:32px 24px 64px}
-  h1{font-size:26px;margin:0 0 4px}
-  .lead{color:var(--dim);margin:0 0 28px}
-  nav{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:12px 18px;margin-bottom:32px}
-  nav a{color:var(--accent);text-decoration:none;margin-right:18px;white-space:nowrap}
-  h2{font-size:19px;margin:40px 0 12px;padding-top:8px;border-top:2px solid var(--ink)}
-  h3{font-size:16px;margin:22px 0 8px}
-  ol,ul{padding-left:22px;margin:8px 0}
-  li{margin:4px 0}
-  b{font-weight:700}
-  .btn{display:inline-block;border:1px solid var(--line);background:var(--soft);border-radius:5px;padding:0 7px;font-size:13.5px;white-space:nowrap}
-  table{border-collapse:collapse;width:100%;margin:8px 0 4px;font-size:14.5px}
-  th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
-  th{background:var(--soft);font-weight:600}
-  td:first-child{white-space:nowrap;width:1%}
-  kbd{display:inline-block;min-width:22px;text-align:center;border:1px solid #c5ccd8;border-bottom-width:2px;border-radius:4px;background:#fff;padding:0 6px;font:13px/1.6 Consolas,"Malgun Gothic",monospace}
-  .note{background:#fff8e6;border:1px solid #f1dca4;border-radius:8px;padding:10px 14px;margin:12px 0}
-  code{background:var(--soft);border-radius:4px;padding:1px 5px;font-size:14px}
-  @media print{nav{display:none} h2{break-after:avoid}}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:#fff;color:var(--ink);font:16px/1.7 "Pretendard","Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;-webkit-font-smoothing:antialiased;word-break:keep-all}
+  .wrap{max-width:1240px;margin:0 auto;padding:0 32px}
+  header{padding:44px 0 8px;text-align:center}
+  h1{font-size:30px;font-weight:800;letter-spacing:-.5px;margin:0}
+  .lead{color:var(--dim);margin:8px 0 0;font-size:15.5px}
+  /* 영역 탭 */
+  .areas{position:sticky;top:0;z-index:5;background:rgba(255,255,255,.94);backdrop-filter:blur(6px);padding:18px 0 14px;border-bottom:1px solid var(--line);margin-bottom:28px}
+  .areas .wrap{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+  .areas button{appearance:none;border:1px solid var(--line);background:#fff;color:var(--sub);font:inherit;font-size:15px;font-weight:600;padding:8px 18px;border-radius:999px;cursor:pointer;transition:.15s}
+  .areas button:hover{border-color:#c9cfdb;color:var(--ink)}
+  .areas button[aria-selected=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+  .area{display:none}
+  .area.on{display:block}
+  .area > .intro{color:var(--sub);margin:0 0 18px;font-size:15.5px}
+  /* 단계 카드 */
+  .deck{position:relative}
+  .card{background:var(--card);border-radius:20px;min-height:560px;padding:56px 64px;display:flex;align-items:center}
+  .step{display:none;width:100%;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:52px;align-items:center}
+  .step.on{display:grid}
+  .txt h2{font-size:24px;font-weight:700;letter-spacing:-.3px;margin:0 0 22px;line-height:1.4}
+  .txt h2 .no{color:var(--ink);margin-right:10px;font-variant-numeric:tabular-nums}
+  .pts{list-style:none;margin:0 0 20px;padding:0}
+  .pts li{position:relative;padding-left:20px;margin:0 0 10px;font-size:17px;line-height:1.65;color:var(--ink)}
+  .pts li::before{content:"";position:absolute;left:3px;top:.68em;width:6px;height:6px;border-radius:50%;background:var(--blue)}
+  .pts em,.k{font-style:normal;color:var(--blue);font-weight:600}
+  .info{display:flex;gap:8px;align-items:flex-start;margin:8px 0 0;font-size:15px;color:var(--sub);line-height:1.6}
+  .info::before{content:"i";flex:none;width:17px;height:17px;margin-top:3px;border:1.5px solid var(--sub);border-radius:50%;font:700 11px/14px Georgia,serif;text-align:center;color:var(--sub)}
+  .legend{margin:14px 0 0;padding:0;list-style:none;font-size:15px;color:var(--sub)}
+  .legend li{display:flex;gap:10px;margin:0 0 6px}
+  .legend b{flex:none;width:22px;height:22px;border-radius:50%;background:#e5243b;color:#fff;font-size:12px;line-height:22px;text-align:center}
+  .btn{display:inline-block;border:1px solid #d5dae3;background:#fff;border-radius:6px;padding:0 8px;font-size:14px;line-height:1.75;white-space:nowrap;color:var(--ink);font-weight:500}
+  kbd{display:inline-block;min-width:24px;text-align:center;border:1px solid #cdd3dd;border-bottom-width:2px;border-radius:5px;background:#fff;padding:0 7px;font:13px/1.75 Consolas,"Malgun Gothic",monospace}
+  code{background:#eceef3;border-radius:4px;padding:1px 6px;font-size:14px;font-family:Consolas,"Malgun Gothic",monospace}
+  /* 예시 화면 */
+  .shot{margin:0;position:relative}
+  .shot img{display:block;width:100%;height:auto;max-height:470px;object-fit:contain;object-position:center;background:#fff;border-radius:14px;box-shadow:0 10px 30px rgba(25,28,36,.12),0 0 0 1px rgba(25,28,36,.06);cursor:zoom-in}
+  .shot.narrow img{max-width:420px;margin:0 auto}
+  .shot figcaption{text-align:center;font-size:13px;color:var(--dim);margin-top:10px}
+  /* 그림이 없는 단계의 예시 패널 */
+  .panel{background:#fff;border-radius:14px;box-shadow:0 10px 30px rgba(25,28,36,.10),0 0 0 1px rgba(25,28,36,.06);padding:28px 30px}
+  .panel h4{margin:0 0 14px;font-size:15px;color:var(--sub);font-weight:600}
+  .fn{display:grid;grid-template-columns:auto 22px 1fr;gap:10px 12px;align-items:center;font-size:15px}
+  .fn .f{font-family:Consolas,"Malgun Gothic",monospace;background:var(--soft);border-radius:8px;padding:8px 12px;white-space:nowrap}
+  .fn .f b{color:var(--blue)}
+  .fn .ar{color:var(--dim);text-align:center}
+  .codes{display:flex;flex-wrap:wrap;gap:6px;margin-top:18px}
+  .codes span{font-size:13px;background:var(--blue-soft);color:var(--blue);border-radius:999px;padding:2px 10px;font-weight:600}
+  .checklist{list-style:none;margin:0;padding:0}
+  .checklist li{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line);font-size:15px}
+  .checklist li:last-child{border-bottom:0}
+  .checklist .ic{flex:none;width:30px;height:30px;border-radius:9px;background:var(--blue-soft);color:var(--blue);display:grid;place-items:center;font-size:15px}
+  .checklist b{display:block;font-size:15.5px}
+  .checklist span{color:var(--dim);font-size:14px}
+  /* 좌우 넘기기 */
+  .nav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;border:0;background:#fff;box-shadow:0 2px 10px rgba(25,28,36,.18);cursor:pointer;display:grid;place-items:center;color:var(--ink);z-index:2}
+  .nav:disabled{opacity:.35;cursor:default}
+  .nav.prev{left:-22px}.nav.next{right:-22px}
+  .nav svg{width:18px;height:18px}
+  /* 아래 단계 탭 */
+  .tabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:16px;margin:22px 0 0}
+  .tabs button{appearance:none;font:inherit;font-size:16px;font-weight:600;border:1.5px solid transparent;background:var(--soft);color:#9aa1ae;border-radius:10px;padding:12px 8px;cursor:pointer;transition:.15s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tabs button:hover{color:var(--sub)}
+  .tabs button[aria-selected=true]{background:#fff;border-color:var(--blue);color:var(--blue);box-shadow:0 2px 8px rgba(61,90,254,.12)}
+  .single .tabs,.single .nav{display:none}
+  /* 표 영역 (조작·단축키) */
+  .tables{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+  .tcard{background:var(--card);border-radius:20px;padding:32px 34px}
+  .tcard h2{font-size:20px;margin:0 0 6px}
+  .tcard p{margin:0 0 14px;color:var(--dim);font-size:14.5px}
+  table{border-collapse:collapse;width:100%;font-size:15px}
+  th,td{padding:11px 8px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+  tr:last-child td{border-bottom:0}
+  td:first-child{white-space:nowrap;width:1%;padding-right:18px;font-weight:600;color:var(--ink)}
+  td{color:var(--sub)}
+  /* 크게 보기 */
+  .zoom{position:fixed;inset:0;background:rgba(15,17,23,.82);display:none;align-items:center;justify-content:center;z-index:20;padding:28px;cursor:zoom-out}
+  .zoom.on{display:flex}
+  .zoom img{max-width:100%;max-height:100%;border-radius:10px;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+  footer.wrap{color:var(--dim);font-size:13px;text-align:center;margin-top:44px;padding-bottom:48px}
+  /* 좁은 화면 */
+  @media (max-width:900px){
+    .wrap{padding:0 16px}
+    header{padding-top:28px}
+    h1{font-size:24px}
+    .areas{padding:12px 0 10px}
+    .areas .wrap{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;scrollbar-width:none}
+    .areas button{flex:none;font-size:14px;padding:7px 14px}
+    .card{padding:28px 22px;min-height:0}
+    .step{grid-template-columns:1fr;gap:24px}
+    .txt h2{font-size:20px;margin-bottom:14px}
+    .pts li{font-size:16px}
+    .nav{top:auto;bottom:2px;transform:none;width:38px;height:38px}
+    .nav.prev{left:0}.nav.next{right:0}
+    .tabs{display:flex;overflow-x:auto;gap:8px;margin:18px 48px 0;scrollbar-width:none}
+    .tabs button{flex:none;font-size:14px;padding:9px 14px}
+    .tables{grid-template-columns:1fr}
+    .tcard{padding:24px 20px}
+    .fn{grid-template-columns:1fr;gap:4px}
+    .fn .ar{display:none}
+    .fn .r{margin-bottom:10px}
+  }
+  @media print{
+    .areas,.nav,.tabs{display:none}
+    .area,.step{display:grid!important;break-inside:avoid;margin-bottom:16px}
+    .area{display:block!important}
+  }
 </style>
 </head>
 <body>
-<main>
+<header class="wrap">
   <h1>이북 생성기 가이드</h1>
-  <p class="lead">교과서 PDF와 자료 폴더로 엠티처 이북 초안을 만드는 방법입니다. 크롬이나 엣지에서 쓰세요.</p>
+  <p class="lead">교과서 PDF와 자료 폴더로 엠티처 교사용 e-book을 만드는 방법입니다 · 크롬·엣지에서 쓰세요</p>
+</header>
+<nav class="areas" role="tablist" aria-label="영역"><div class="wrap"></div></nav>
 
-  <nav>
-    <a href="#order">작업 순서</a>
-    <a href="#next-day">이어서 작업하기</a>
-    <a href="#names">자료 파일 이름 규칙</a>
-    <a href="#mouse">마우스 조작</a>
-    <a href="#keys">키보드 단축키</a>
-    <a href="#screen">화면 배치</a>
-    <a href="#ai">AI 자동 배치</a>
-  </nav>
+<main class="wrap">
 
-  <h2 id="order">작업 순서</h2>
-  <ol>
-    <li><b>첫 화면에서 만들기</b> — 생성기를 열면(또는 <span class="btn">새 프로젝트</span>) 뜨는 첫 화면에서 교과를 고르고, 교과서 PDF와 자료 폴더를 끌어다 놓거나 골라 <span class="btn">e-book 만들기</span>. 지면 이미지를 저장할 폴더를 한 번 묻고 변환한 뒤, 첫 쪽번호와 단원만 확인하고 <span class="btn">만들기</span>를 누르면 초안까지 이어서 만듭니다.</li>
-    <li><b>초안</b> — 파일 이름 앞의 쪽번호대로 버튼이 붙고, 자리도 잡아 둡니다. 쪽번호가 없는 파일은 내용과 그림으로 쪽을 찾은 뒤 애매한 것만 묻습니다. 자료를 나중에 넣거나 더 넣을 때는 <span class="btn">📂 자료 폴더로 초안 만들기</span>를 누릅니다(이미 붙은 파일은 건너뜁니다).</li>
-    <li><b>쪽마다 확인</b> — 어색한 버튼은 끌어서 옮기고, 빠진 자료는 왼쪽 「버튼」 목록에서 끌어다 놓거나 파일을 지면 위에 놓습니다. 남은 일은 왼쪽 끝 <b>검증</b>(빨간 숫자)에 나옵니다. 항목을 누르면 그 쪽으로 갑니다. 왼쪽 끝 <b>쪽</b>을 누르면 펼침마다 남은 일 수가 보입니다.</li>
-    <li><b>저장</b> — <span class="btn">저장</span>(<kbd>Ctrl</kbd>+<kbd>S</kbd>). 처음 한 번만 저장할 위치를 고르면, 다음부터는 같은 파일에 덮어씁니다.</li>
-    <li><b>교사 화면으로 확인</b> — <span class="btn">👁 교사 화면으로 보기</span>로 선생님이 보게 될 화면을 새 창에서 봅니다.</li>
-    <li><b>웹 서비스용 폴더로 내보내기</b> — <span class="btn">더보기 ▾</span> → <span class="btn">🌐 웹 서비스용 폴더로 내보내기</span>. 고른 폴더 안 <code>books/책ID</code> 에 이북 데이터·지면 이미지·자료 파일이 모두 들어갑니다. 이 폴더를 S3 의 <code>books/</code> 아래에 올리면 <code>(S3 주소)/viewer/index.html?book=../books/책ID/</code> 로 열립니다. 자세한 순서는 저장소 README 의 「웹에 올리기」를 보세요.</li>
-    <li><b>배포용 파일 넘기기</b>(데이터만) — <span class="btn">더보기 ▾</span> → <span class="btn">배포용 파일로 내보내기</span>로 받은 압축 파일 하나를 개발 담당에게 그대로 보냅니다.</li>
-  </ol>
-  <div class="note">처음 한 번 <span class="btn">저장</span>을 누른 뒤에는 15초마다 그 파일에 자동으로 저장됩니다(같은 파일에 덮어써서 파일이 늘지 않습니다). 저장하기 전에는 이 브라우저 안에만 임시로 남으니, 새 프로젝트는 시작하자마자 한 번 저장해 두세요. 파일에 저장하지 않은 채 창을 닫으면 브라우저가 한 번 묻습니다.</div>
+<!-- ============================================================ 준비 -->
+<section class="area" id="prep" data-title="준비">
+  <div class="deck"><div class="card">
+    <article class="step" data-tab="준비물">
+      <div class="txt">
+        <h2>준비물</h2>
+        <ul class="pts">
+          <li><em>크롬</em>이나 <em>엣지</em>에서 엽니다. 폴더에 바로 저장하는 기능을 써서 다른 브라우저에서는 끝까지 되지 않습니다.</li>
+          <li>받은 묶음의 <code>authoring/index.html</code>을 더블클릭하면 생성기가 열립니다.</li>
+          <li>만들 교과서의 <em>PDF</em> 한 개와, 버튼으로 붙일 <em>자료 폴더</em>를 준비합니다.</li>
+        </ul>
+        <p class="info">설치와 인터넷 연결이 필요 없습니다. PDF와 자료는 이 컴퓨터 안에서만 처리합니다.</p>
+        <p class="info">authoring · viewer · common 세 폴더는 위치를 바꾸지 마세요.</p>
+      </div>
+      <div class="panel">
+        <h4>이렇게 준비합니다</h4>
+        <ul class="checklist">
+          <li><span class="ic">🌐</span><div><b>크롬 또는 엣지</b><span>다른 브라우저는 저장·내보내기가 안 됩니다</span></div></li>
+          <li><span class="ic">📄</span><div><b>교과서 PDF</b><span>한 권 전체, 또는 단원별로 나눈 PDF</span></div></li>
+          <li><span class="ic">📂</span><div><b>자료 폴더</b><span>지도안·수업 PPT·활동지·영상 등. 나중에 넣어도 됩니다</span></div></li>
+          <li><span class="ic">🎨</span><div><b>교과 설정</b><span>교과 공통(기본)·중학 정보는 들어 있습니다. 다른 교과는 받은 .json 파일</span></div></li>
+          <li><span class="ic">💾</span><div><b>저장 공간</b><span>지면 이미지는 쪽당 약 0.3MB, 영상이 많으면 수 GB</span></div></li>
+        </ul>
+      </div>
+    </article>
+    <article class="step" data-tab="자료 파일 이름 규칙">
+      <div class="txt">
+        <h2>자료 파일 이름 규칙</h2>
+        <ul class="pts">
+          <li>파일 이름을 <em>쪽번호_자료코드_이름</em>으로 지으면 그 쪽에 그 종류의 버튼으로 붙습니다.</li>
+          <li>쪽번호는 <em>교과서에 인쇄된 쪽번호</em>입니다. PDF 안의 순서가 아닙니다.</li>
+          <li>이름 끝에 <code>_@464200</code>처럼 붙이면 CMS 코드도 함께 들어갑니다.</li>
+        </ul>
+        <p class="info">쪽번호가 없는 파일도 생성기가 내용과 그림으로 쪽을 찾아 봅니다. 그래도 규칙대로 지은 파일이 가장 정확합니다.</p>
+        <p class="info">이름만 미리 바꿔 두려면 <span class="btn">더보기 ▾</span> → <span class="btn">🔎 자료 이름 찾기</span></p>
+      </div>
+      <div class="panel">
+        <h4>파일 이름 → 붙는 곳</h4>
+        <div class="fn">
+          <span class="f"><b>16</b>_<b>TG</b>_학습 지도안.hwp</span><span class="ar">→</span><span class="r">16쪽 · 지도안 버튼</span>
+          <span class="f"><b>16</b>_<b>PT</b>_밀도 수업.pptx</span><span class="ar">→</span><span class="r">16쪽 · 수업 PPT 버튼</span>
+          <span class="f"><b>17</b>_<b>WS</b>_탐구 활동지.hwp</span><span class="ar">→</span><span class="r">17쪽 · 활동지 버튼</span>
+          <span class="f"><b>17</b>_<b>VD</b>_실험 영상.mp4</span><span class="ar">→</span><span class="r">17쪽 · 영상 버튼</span>
+          <span class="f">17_WS_활동지_<b>@464200</b>.hwp</span><span class="ar">→</span><span class="r">CMS 코드도 함께</span>
+        </div>
+        <div class="codes"><span>TG 지도안</span><span>PT 수업 PPT</span><span>WS 활동지</span><span>VD 영상</span><span>IM 이미지</span><span>AN 예시 답·풀이</span><span>EX 외부 도구</span></div>
+      </div>
+    </article>
+  </div></div>
+</section>
 
-  <h2 id="next-day">이어서 작업하기</h2>
-  <ol>
-    <li>첫 화면 아래 <b>이어서 작업하기</b>에서 최근에 저장한 프로젝트 카드를 누릅니다(브라우저가 파일 접근 허용을 물으면 허용). 카드에 없으면 <span class="btn">다른 파일 열기</span>(작업 중에는 <span class="btn">열기</span>)로 <code>.ebproj.json</code> 파일을 고릅니다.</li>
-    <li><span class="btn">지면 폴더 불러오기</span> → 변환할 때 만들어진 <code>PDF이름_지면</code> 폴더를 고릅니다. 지면 이미지는 용량이 커서 프로젝트 파일에 들어가지 않으므로 다시 붙여야 합니다.</li>
-    <li>교사 화면에서 자료를 바로 열어 보려면 <span class="btn">📂 자료 폴더로 초안 만들기</span>로 같은 자료 폴더를 한 번 더 고릅니다. 이미 붙은 버튼은 그대로 두고 자료 원본만 다시 연결합니다.</li>
-  </ol>
+<!-- ============================================================ 처음 만들기 -->
+<section class="area" id="make" data-title="처음 만들기">
+  <div class="deck"><div class="card">
+    <article class="step" data-tab="교과·PDF·자료 넣기">
+      <div class="txt">
+        <h2>교과·PDF·자료 넣기</h2>
+        <ul class="pts">
+          <li>생성기를 열면 첫 화면이 뜹니다. 작업 중이라면 <span class="btn">새 프로젝트</span>를 누릅니다.</li>
+          <li><em>교과</em>를 고르고, <em>교과서 PDF가 든 폴더</em>와 <em>자료 폴더</em>를 눌러서 고릅니다. 폴더에 PDF가 여러 개면 고르는 창이 뜹니다.</li>
+        </ul>
+        <ul class="legend"><li><b>1</b>교과 — 버튼 종류와 색이 정해집니다</li><li><b>2</b>교과서 PDF</li><li><b>3</b>자료 폴더 (선택 — 나중에 넣어도 됩니다)</li><li><b>4</b>e-book 만들기</li></ul>
+      </div>
+      <div class="panel"><h4>예시 화면</h4><p class="info">교과서 지면이 찍혀 있어 공개본에는 넣지 않았습니다. 생성기를 직접 열어 보세요.</p></div>
+    </article>
+    <article class="step" data-tab="e-book 만들기">
+      <div class="txt">
+        <h2>e-book 만들기</h2>
+        <ul class="pts">
+          <li><em>이북 제목</em>은 PDF 이름으로 채워집니다. 필요하면 고칩니다.</li>
+          <li><span class="btn">e-book 만들기</span>를 누르면 지면 이미지를 저장할 <em>폴더를 한 번</em> 묻습니다.</li>
+        </ul>
+        <p class="info">이 폴더(<code>PDF이름_지면</code>)는 다음 날 이어서 작업할 때 다시 씁니다. 지우지 마세요.</p>
+      </div>
+      <div class="panel"><h4>예시 화면</h4><p class="info">교과서 지면이 찍혀 있어 공개본에는 넣지 않았습니다. 생성기를 직접 열어 보세요.</p></div>
+    </article>
+    <article class="step" data-tab="변환">
+      <div class="txt">
+        <h2>지면으로 변환</h2>
+        <ul class="pts">
+          <li>PDF의 쪽마다 <em>지면 이미지</em>로 바꾸고, 쪽번호와 단원 이름을 읽습니다.</li>
+          <li>그동안 기다리기만 하면 됩니다.</li>
+        </ul>
+        <p class="info">250쪽 교과서 기준 2분 안팎 걸립니다.</p>
+      </div>
+      <div class="panel"><h4>예시 화면</h4><p class="info">교과서 지면이 찍혀 있어 공개본에는 넣지 않았습니다. 생성기를 직접 열어 보세요.</p></div>
+    </article>
+    <article class="step" data-tab="쪽번호·단원 확인">
+      <div class="txt">
+        <h2>쪽번호·단원 확인</h2>
+        <ul class="pts">
+          <li>여기서만 한 번 멈춥니다. <em>첫 쪽번호</em>가 교과서와 같은지 봅니다.</li>
+          <li>단원 이름이 맞으면 <span class="btn">만들기</span>를 누릅니다.</li>
+        </ul>
+        <p class="info">쪽번호가 틀리면 자료가 엉뚱한 쪽에 붙습니다. 꼭 확인하세요.</p>
+      </div>
+      <div class="panel"><h4>예시 화면</h4><p class="info">교과서 지면이 찍혀 있어 공개본에는 넣지 않았습니다. 생성기를 직접 열어 보세요.</p></div>
+    </article>
+    <article class="step" data-tab="초안">
+      <div class="txt">
+        <h2>초안 — 자료가 쪽마다 붙습니다</h2>
+        <ul class="pts">
+          <li>파일 이름의 쪽번호대로 <em>버튼</em>이 붙고, 지면 위 <em>자리</em>도 잡아 둡니다.</li>
+          <li>쪽번호가 없는 파일은 내용과 그림으로 쪽을 찾은 뒤, <em>애매한 것만</em> 표로 묻습니다.</li>
+          <li>결과 창을 확인하고 <span class="btn">확인</span>을 누르면 편집 화면이 열립니다.</li>
+        </ul>
+        <p class="info">마음에 안 들면 실행취소(<kbd>Ctrl</kbd>+<kbd>Z</kbd>) 한 번으로 초안 전체가 되돌아갑니다.</p>
+      </div>
+      <div class="panel"><h4>예시 화면</h4><p class="info">교과서 지면이 찍혀 있어 공개본에는 넣지 않았습니다. 생성기를 직접 열어 보세요.</p></div>
+    </article>
+  </div></div>
+</section>
 
-  <h2 id="names">자료 파일 이름 규칙</h2>
-  <p><code>쪽번호_자료코드_이름</code> 으로 지으면 쪽과 버튼 종류가 바로 정해집니다.</p>
-  <ul>
-    <li><code>16_WS_탐구 활동지.hwp</code> → 16쪽, 활동지 버튼</li>
-    <li><code>16_PT_밀도 수업.pptx</code> → 16쪽, 수업 PPT 버튼</li>
-    <li>이름 끝에 <code>_@464200</code> 처럼 붙이면 CMS 코드도 함께 들어갑니다.</li>
-  </ul>
-  <p>쪽번호가 없는 파일도 초안 만들기가 내용으로 쪽을 찾습니다. 이름만 미리 바꿔 두고 싶으면 <span class="btn">더보기 ▾</span> → <span class="btn">🔎 자료 이름 찾기</span>를 쓰세요.</p>
+<!-- ============================================================ 고치기 -->
+<section class="area" id="edit" data-title="고치기">
+  <div class="deck"><div class="card">
+    <article class="step" data-tab="화면 둘러보기">
+      <div class="txt">
+        <h2>화면 둘러보기</h2>
+        <ul class="legend">
+          <li><b>1</b><span><span class="k">위 띠</span> — 새 프로젝트·열기·지면 폴더 불러오기·자료 폴더 지정하기·미리보기·저장</span></li>
+          <li><b>2</b><span><span class="k">왼쪽 끝</span> — 버튼 · 쪽 · 검증 · 가이드</span></li>
+          <li><b>3</b><span><span class="k">버튼 목록</span> — 지면 위로 끌어다 놓습니다</span></li>
+          <li><b>4</b><span><span class="k">지면</span> — 펼침 이동·확대·화면에 맞춤</span></li>
+          <li><b>5</b><span><span class="k">속성</span> — 고른 버튼의 이름·크기·자료</span></li>
+        </ul>
+      </div>
+      <div class="panel"><h4>예시 화면</h4><p class="info">교과서 지면이 찍혀 있어 공개본에는 넣지 않았습니다. 생성기를 직접 열어 보세요.</p></div>
+    </article>
+    <article class="step" data-tab="버튼 놓기">
+      <div class="txt">
+        <h2>버튼 놓기</h2>
+        <ul class="pts">
+          <li>왼쪽 <em>버튼 목록</em>에서 지면 위로 끌어다 놓습니다. 목록에 마우스를 올리면 놓았을 때 모양이 보입니다.</li>
+          <li>다른 버튼 위에 놓으면 한 묶음으로 세로로 쌓입니다.</li>
+          <li>자료 파일을 지면의 빈 곳에 끌어다 놓아도 새 버튼이 생깁니다.</li>
+        </ul>
+        <p class="info">지면 위 유형을 고르고 <span class="btn">세트 놓기</span>를 누르면 그 유형에 늘 붙는 버튼이 한꺼번에 놓입니다.</p>
+      </div>
+      <div class="panel"><h4>예시 화면</h4><p class="info">교과서 지면이 찍혀 있어 공개본에는 넣지 않았습니다. 생성기를 직접 열어 보세요.</p></div>
+    </article>
+    <article class="step" data-tab="버튼 고치기">
+      <div class="txt">
+        <h2>버튼 고치기</h2>
+        <ul class="pts">
+          <li>지면의 버튼을 누르면 위에 <em>작은 도구 줄</em>이 뜹니다 — 크기, 파일 고르기, 모든 쪽에, 삭제.</li>
+          <li>오른쪽 <em>속성</em>에서 이름·종류·크기·자료·CMS 코드를 바꿉니다.</li>
+          <li><span class="btn">👁 자료 미리보기</span>로 붙인 파일을 바로 열어 봅니다.</li>
+        </ul>
+        <p class="info">모서리 □를 끌면 크기, 오른쪽 변 □를 끌면 폭이 바뀝니다. 방향키로 조금씩 옮깁니다.</p>
+      </div>
+      <div class="panel"><h4>예시 화면</h4><p class="info">교과서 지면이 찍혀 있어 공개본에는 넣지 않았습니다. 생성기를 직접 열어 보세요.</p></div>
+    </article>
+    <article class="step" data-tab="쪽 옮겨 다니기">
+      <div class="txt">
+        <h2>쪽 옮겨 다니기</h2>
+        <ul class="pts">
+          <li>왼쪽 끝 <em>쪽</em>을 누르면 펼침 목록이 나오고, 펼침마다 <em>남은 일 수</em>가 보입니다.</li>
+          <li>위의 ◀ ▶ 또는 <kbd>Page Up</kbd> <kbd>Page Down</kbd>으로 넘깁니다.</li>
+          <li><em>쪽 번호</em> 칸에 교과서 쪽번호를 넣고 <kbd>Enter</kbd>를 누르면 그 쪽으로 갑니다.</li>
+        </ul>
+      </div>
+      <div class="panel"><h4>예시 화면</h4><p class="info">교과서 지면이 찍혀 있어 공개본에는 넣지 않았습니다. 생성기를 직접 열어 보세요.</p></div>
+    </article>
+    <article class="step" data-tab="검증">
+      <div class="txt">
+        <h2>검증 — 남은 일 없애기</h2>
+        <ul class="pts">
+          <li>왼쪽 끝 <em>검증</em>의 빨간 숫자가 남은 일입니다.</li>
+          <li>항목을 누르면 그 쪽의 그 버튼으로 갑니다. 하나씩 고치면 숫자가 줄어듭니다.</li>
+        </ul>
+        <p class="info">오류가 남아 있으면 웹 서비스용 폴더로 내보낼 수 없습니다.</p>
+      </div>
+      <div class="panel"><h4>예시 화면</h4><p class="info">교과서 지면이 찍혀 있어 공개본에는 넣지 않았습니다. 생성기를 직접 열어 보세요.</p></div>
+    </article>
+  </div></div>
+</section>
 
-  <h2 id="mouse">마우스 조작</h2>
-  <table>
-    <tr><th>하는 일</th><th>방법</th></tr>
-    <tr><td>버튼 놓기</td><td>왼쪽 버튼 목록에서 지면 위로 끌어다 놓습니다. 목록에 마우스를 올리면 지면에 놓았을 때 모양이 보입니다. 다른 버튼 위에 놓으면 같은 묶음으로 세로로 쌓입니다.</td></tr>
-    <tr><td>고른 버튼 바로 고치기</td><td>지면의 버튼을 누르면 위에 작은 도구 줄이 뜹니다. 크기(작게·보통·크게), <span class="btn">파일 고르기</span>, <span class="btn">모든 쪽에</span>, <span class="btn">삭제</span>를 바로 누를 수 있습니다.</td></tr>
-    <tr><td>확대·축소</td><td><kbd>Ctrl</kbd>을 누른 채 마우스 휠을 굴립니다(마우스가 가리키는 곳을 기준으로). 화면 아래 막대와 − + 단추도 됩니다. 100%는 화면에 맞춘 크기입니다.</td></tr>
-    <tr><td>확대한 화면 옮기기</td><td><kbd>Space</kbd>를 누른 채 끕니다. 버튼 위에서 시작해도 버튼은 움직이지 않습니다.</td></tr>
-    <tr><td>자료 연결</td><td>파일을 빈 버튼 위에 끌어다 놓거나, 버튼을 고른 뒤 속성 칸의 <span class="btn">파일 고르기</span>를 누릅니다.</td></tr>
-    <tr><td>CMS 코드 연결</td><td>속성 칸의 CMS 코드 칸에 숫자나 엠티처 뷰어 주소를 넣습니다. 파일보다 먼저 넣어도 됩니다. 선생님 화면에서는 인터넷이 되면 CMS 최신본이, 안 되면 이북 안의 파일이 열립니다. 그래서 배포 전에 같은 자료 파일을 꼭 붙여야 합니다(버튼에 「파일 필요」로 표시됩니다).</td></tr>
-    <tr><td>새 버튼으로 자료 넣기</td><td>파일을 지면의 빈 곳에 끌어다 놓습니다. 여러 파일을 한 번에 놓으면 한 묶음이 됩니다.</td></tr>
-    <tr><td>크기 바꾸기</td><td>버튼을 고르면 나오는 모서리 □를 끕니다. 작게·보통·크게 근처에서 자석처럼 붙습니다. <kbd>Alt</kbd>를 누른 채 끌면 붙지 않습니다.</td></tr>
-    <tr><td>폭 고정</td><td>오른쪽 변의 □를 끌면 폭이 고정되고 글자가 줄바꿈됩니다. 그 □를 두 번 누르면 글자 길이에 맞춘 폭으로 돌아갑니다.</td></tr>
-    <tr><td>지면 유형 버튼 한꺼번에</td><td>지면 위 유형을 고르고 <span class="btn">버튼 세트 놓기</span>를 누르면 그 유형에 늘 붙는 버튼이 빈 버튼으로 놓입니다.</td></tr>
-    <tr><td>모든 쪽에 같은 버튼</td><td>버튼을 고르고 속성 칸의 <span class="btn">모든 쪽에 같은 자리로</span>를 누르면 공통 버튼이 됩니다. 쪽마다 자료만 따로 연결합니다.</td></tr>
-  </table>
+<!-- ============================================================ 저장·이어서 하기 -->
+<section class="area" id="save" data-title="저장·이어서 하기">
+  <div class="deck"><div class="card">
+    <article class="step" data-tab="저장">
+      <div class="txt">
+        <h2>저장</h2>
+        <ul class="pts">
+          <li><span class="btn">저장</span> 또는 <kbd>Ctrl</kbd>+<kbd>S</kbd>. 처음 한 번만 <em>저장할 위치</em>를 고릅니다.</li>
+          <li>그다음부터는 <em>15초마다</em> 같은 파일에 자동으로 저장됩니다.</li>
+        </ul>
+        <p class="info">저장하기 전에는 이 브라우저 안에만 임시로 남습니다. 새 프로젝트는 시작하자마자 한 번 저장해 두세요.</p>
+      </div>
+      <div class="panel"><h4>예시 화면</h4><p class="info">교과서 지면이 찍혀 있어 공개본에는 넣지 않았습니다. 생성기를 직접 열어 보세요.</p></div>
+    </article>
+    <article class="step" data-tab="자료 폴더 지정하기">
+      <div class="txt">
+        <h2>자료를 나중에 넣거나 더 넣기</h2>
+        <ul class="pts">
+          <li><span class="btn">📂 자료 폴더 지정하기</span>로 자료 폴더를 고릅니다.</li>
+          <li>새 파일은 초안처럼 쪽을 찾아 붙고, <em>이미 붙은 파일은 건너뜁니다</em>.</li>
+        </ul>
+        <p class="info">다시 연 프로젝트에서 자료 원본을 다시 연결할 때도 이 단추를 씁니다.</p>
+      </div>
+      <div class="panel"><h4>예시 화면</h4><p class="info">교과서 지면이 찍혀 있어 공개본에는 넣지 않았습니다. 생성기를 직접 열어 보세요.</p></div>
+    </article>
+    <article class="step" data-tab="다음 날 이어서 하기">
+      <div class="txt">
+        <h2>다음 날 이어서 하기</h2>
+        <ul class="pts">
+          <li>첫 화면 아래 <em>이어서 작업하기</em>의 카드를 누릅니다. 없으면 <span class="btn">다른 파일 열기</span>로 <code>.ebproj.json</code>을 고릅니다.</li>
+          <li><span class="btn">지면 폴더 불러오기</span>로 변환 때 만든 <code>PDF이름_지면</code> 폴더를 고릅니다.</li>
+          <li>교사 화면에서 자료를 열어 보려면 <span class="btn">📂 자료 폴더 지정하기</span>로 자료 폴더도 한 번 더 고릅니다.</li>
+        </ul>
+        <p class="info">지면 이미지와 자료 원본은 용량이 커서 프로젝트 파일에 들어가지 않습니다.</p>
+      </div>
+      <div class="panel"><h4>예시 화면</h4><p class="info">교과서 지면이 찍혀 있어 공개본에는 넣지 않았습니다. 생성기를 직접 열어 보세요.</p></div>
+    </article>
+  </div></div>
+</section>
 
-  <h2 id="keys">키보드 단축키</h2>
-  <p>글자 입력 칸에 커서가 있을 때는 단축키가 동작하지 않습니다.</p>
-  <table>
-    <tr><th>키</th><th>하는 일</th></tr>
-    <tr><td><kbd>Ctrl</kbd>+<kbd>S</kbd></td><td>저장</td></tr>
-    <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd></td><td>실행취소</td></tr>
-    <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> 또는 <kbd>Ctrl</kbd>+<kbd>Y</kbd></td><td>다시실행</td></tr>
-    <tr><td><kbd>Delete</kbd> 또는 <kbd>Backspace</kbd></td><td>고른 버튼 삭제 (공통 버튼은 속성 칸의 「이 쪽에서 숨기기」나 「공통 버튼 해제」로 지웁니다)</td></tr>
-    <tr><td><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></td><td>고른 버튼을 조금씩 옮기기</td></tr>
-    <tr><td><kbd>Shift</kbd>+방향키</td><td>5배 크게 옮기기</td></tr>
-    <tr><td><kbd>[</kbd> <kbd>]</kbd></td><td>고른 버튼 크기를 한 단계 작게 / 크게</td></tr>
-    <tr><td><kbd>Page Up</kbd> <kbd>Page Down</kbd></td><td>이전 / 다음 펼침</td></tr>
-    <tr><td><kbd>Ctrl</kbd>+마우스 휠</td><td>확대·축소</td></tr>
-    <tr><td><kbd>Ctrl</kbd>+<kbd>0</kbd></td><td>화면에 맞춤 (100%)</td></tr>
-    <tr><td><kbd>Space</kbd>+끌기</td><td>확대한 화면 옮기기</td></tr>
-    <tr><td>쪽번호 + <kbd>Enter</kbd></td><td>지면 위 「쪽으로 가기」 칸에 교과서 쪽번호를 넣으면 그 쪽으로 갑니다</td></tr>
-    <tr><td><kbd>Esc</kbd></td><td>첫 화면·새 프로젝트 창 닫기 (작업이 없을 때 뜬 첫 화면은 닫히지 않습니다)</td></tr>
-  </table>
+<!-- ============================================================ 확인·내보내기 -->
+<section class="area" id="export" data-title="확인·내보내기">
+  <div class="deck"><div class="card">
+    <article class="step" data-tab="미리보기">
+      <div class="txt">
+        <h2>미리보기 — 교사 화면으로 확인</h2>
+        <ul class="pts">
+          <li><span class="btn">👁 미리보기</span>를 누르면 선생님이 보게 될 화면이 새 창에 열립니다.</li>
+          <li>버튼을 눌러 자료가 제대로 열리는지 봅니다. 한글·PPT·그림은 <em>새 창에 크게 미리 보고</em>, 원본은 받아서 엽니다.</li>
+        </ul>
+      </div>
+      <div class="panel"><h4>예시 화면</h4><p class="info">교과서 지면이 찍혀 있어 공개본에는 넣지 않았습니다. 생성기를 직접 열어 보세요.</p></div>
+    </article>
+    <article class="step" data-tab="웹 서비스용 폴더">
+      <div class="txt">
+        <h2>웹 서비스용 폴더로 내보내기</h2>
+        <ul class="pts">
+          <li><span class="btn">더보기 ▾</span> → <span class="btn">🌐 웹 서비스용 폴더로 내보내기</span></li>
+          <li>고른 폴더 안 <code>books/책ID</code>에 이북 데이터·지면 이미지·자료 파일이 <em>모두</em> 들어갑니다.</li>
+        </ul>
+        <p class="info">데이터만 넘길 때는 <span class="btn">배포용 파일로 내보내기</span>로 받은 압축 파일을 개발 담당에게 보냅니다.</p>
+      </div>
+      <div class="panel"><h4>예시 화면</h4><p class="info">교과서 지면이 찍혀 있어 공개본에는 넣지 않았습니다. 생성기를 직접 열어 보세요.</p></div>
+    </article>
+    <article class="step" data-tab="빠진 원본 불러오기">
+      <div class="txt">
+        <h2>빠진 원본 다시 불러오기</h2>
+        <ul class="pts">
+          <li>지면 이미지나 자료 원본이 생성기에 없으면 내보내기 전에 이 창이 뜹니다.</li>
+          <li>들어 있는 폴더를 고르면 <em>파일 이름으로 찾아</em> 붙입니다. 다 찾으면 <span class="btn">내보내기 계속</span>.</li>
+        </ul>
+      </div>
+      <div class="panel"><h4>예시 화면</h4><p class="info">교과서 지면이 찍혀 있어 공개본에는 넣지 않았습니다. 생성기를 직접 열어 보세요.</p></div>
+    </article>
+    <article class="step" data-tab="한글 미리보기·S3">
+      <div class="txt">
+        <h2>한글 미리보기 PDF · S3 올리기</h2>
+        <ul class="pts">
+          <li>한글·파워포인트 자료가 있으면 고른 폴더의 <em>한글·PPT 미리보기 PDF 만들기.bat</em>을 두 번 누릅니다. 한글 창의 「모두 허용」을 한 번 누르면 자료마다 PDF가 생깁니다. 이 PDF가 있으면 선생님 PC에 한글·파워포인트가 없어도 원본 모양 그대로 보입니다.</li>
+          <li><code>books/책ID</code> 폴더를 S3의 <code>books/</code> 아래에 통째로 올립니다.</li>
+          <li>선생님 주소: <code>(S3 주소)/viewer/index.html?book=../books/책ID/</code></li>
+        </ul>
+        <p class="info">한글 미리보기 PDF가 있으면 선생님 화면이 한글 자료를 원본 모양 그대로 보여 줍니다. 한글이 깔린 PC에서 실행하세요.</p>
+      </div>
+      <div class="panel"><h4>예시 화면</h4><p class="info">교과서 지면이 찍혀 있어 공개본에는 넣지 않았습니다. 생성기를 직접 열어 보세요.</p></div>
+    </article>
+  </div></div>
+</section>
 
-  <h2 id="screen">화면 배치</h2>
-  <table>
-    <tr><th>자리</th><th>하는 일</th></tr>
-    <tr><td>맨 위 파란 띠</td><td>새 프로젝트·열기·지면 폴더 불러오기, 자료 폴더로 초안 만들기, 교사 화면으로 보기, 실행취소·다시실행, 더보기, 저장 상태, <span class="btn">저장</span></td></tr>
-    <tr><td>왼쪽 끝 아이콘</td><td><b>버튼</b>(버튼 목록·찾기) · <b>쪽</b>(펼침 목록, 누르면 그 쪽으로) · <b>검증</b>(남은 일, 빨간 숫자) · <b>가이드</b>(이 문서)</td></tr>
-    <tr><td>가운데 위</td><td>이전·다음 펼침, 쪽으로 가기, 쪽마다 지면 유형과 <span class="btn">버튼 세트 놓기</span></td></tr>
-    <tr><td>가운데 아래</td><td>이북 제목·쪽 범위, 격자·경계선, 확대·축소, <span class="btn">화면에 맞춤</span></td></tr>
-    <tr><td>오른쪽</td><td>고른 버튼의 속성 — 버튼 · 크기 · 자료 · 세부 설정</td></tr>
-  </table>
+<!-- ============================================================ 조작·단축키 -->
+<section class="area" id="keys" data-title="조작·단축키">
+  <div class="tables">
+    <div class="tcard">
+      <h2>마우스</h2>
+      <p>버튼은 끌어서 놓고, 고른 뒤 고칩니다.</p>
+      <table>
+        <tr><td>버튼 놓기</td><td>왼쪽 목록에서 지면 위로 끌어다 놓기</td></tr>
+        <tr><td>자료 연결</td><td>파일을 빈 버튼 위에 끌어다 놓기, 또는 속성의 <span class="btn">파일 고르기</span></td></tr>
+        <tr><td>새 버튼으로 자료</td><td>파일을 지면의 빈 곳에 놓기 (여러 개면 한 묶음)</td></tr>
+        <tr><td>크기</td><td>모서리 □ 끌기 — 작게·보통·크게 근처에서 붙음, <kbd>Alt</kbd>를 누르면 안 붙음</td></tr>
+        <tr><td>폭 고정</td><td>오른쪽 변 □ 끌기, 두 번 누르면 글자 길이에 맞춤</td></tr>
+        <tr><td>확대·축소</td><td><kbd>Ctrl</kbd>+휠 (가리키는 곳 기준), 아래 막대와 − +</td></tr>
+        <tr><td>화면 옮기기</td><td><kbd>Space</kbd>를 누른 채 끌기</td></tr>
+        <tr><td>모든 쪽에 같은 버튼</td><td>속성의 <span class="btn">모든 쪽에 같은 자리로</span></td></tr>
+        <tr><td>CMS 코드</td><td>속성의 CMS 코드 칸에 숫자나 엠티처 뷰어 주소. 같은 자료 파일도 꼭 붙이세요</td></tr>
+      </table>
+    </div>
+    <div class="tcard">
+      <h2>키보드 단축키</h2>
+      <p>글자 입력 칸에 커서가 있을 때는 동작하지 않습니다.</p>
+      <table>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>S</kbd></td><td>저장</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd></td><td>실행취소</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>Y</kbd></td><td>다시실행 (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd>도)</td></tr>
+        <tr><td><kbd>Delete</kbd></td><td>고른 버튼 삭제</td></tr>
+        <tr><td><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd></td><td>고른 버튼 조금씩 옮기기 (<kbd>Shift</kbd>와 함께면 5배)</td></tr>
+        <tr><td><kbd>[</kbd> <kbd>]</kbd></td><td>고른 버튼 한 단계 작게 / 크게</td></tr>
+        <tr><td><kbd>Page Up</kbd> <kbd>Page Down</kbd></td><td>이전 / 다음 펼침</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>0</kbd></td><td>화면에 맞춤 (100%)</td></tr>
+        <tr><td>쪽번호 + <kbd>Enter</kbd></td><td>「쪽 번호」 칸에서 그 쪽으로 가기</td></tr>
+        <tr><td><kbd>Esc</kbd></td><td>창 닫기</td></tr>
+      </table>
+    </div>
+  </div>
+</section>
 
-  <h2 id="ai">AI 자동 배치 (쓰고 싶을 때만)</h2>
-  <p>초안 만들기에서 <b>쪽을 못 찾아 남은 파일</b>만 AI 에게 보내 쪽과 버튼 종류를 고르게 합니다. 처음에는 꺼져 있습니다.</p>
-  <ol>
-    <li><span class="btn">더보기 ▾</span> → <span class="btn">✦ AI 설정</span> → 「AI 자동 배치 쓰기」를 켜고 Claude API 키를 넣은 뒤 <span class="btn">저장</span>. 키는 이 브라우저에만 저장되고 프로젝트 파일에는 들어가지 않습니다.</li>
-    <li>쪽 찾기 표(「쪽을 찾았습니다 — 애매한 것만 봐 주세요」)의 <span class="btn">✦ AI로 정하기 (n개)</span>를 누릅니다. 「정해 주세요」와 근거가 약한 줄을 AI 가 골라 표에 채웁니다(보라색 「AI · 봐 주세요」). 확인하고 <span class="btn">이대로 초안 만들기</span>. 표를 지나친 뒤라면 초안 결과 창의 <span class="btn">AI 로 붙이기 (n개)</span>도 같습니다.</li>
-    <li>AI 가 붙인 버튼에는 <b>보라색 점선 테두리와 「AI」 표시</b>가 붙습니다. 버튼을 누르면 오른쪽 속성 맨 위에 고른 이유가 나옵니다.</li>
-    <li>표에서 쪽이나 종류를 직접 고친 줄은 사람이 정한 것으로 보고 「AI」 표시를 달지 않습니다. 맞으면 <span class="btn">✓ 채택</span>, 틀리면 옮기거나 종류를 바꾼 뒤 채택, 아예 아니면 삭제합니다. 다 훑어봤다면 <b>검증</b>의 <span class="btn">AI 제안 n개 모두 채택</span>으로 한꺼번에 채택할 수 있습니다.</li>
-  </ol>
-  <div class="note">보내는 것은 파일 이름, 파일 안 글자(앞부분), 쪽마다 지면 글자뿐입니다. 그림은 보내지 않습니다. 채택하지 않은 AI 버튼이 남아 있으면 배포용 파일로 내보낼 수 없습니다. 비용은 40쪽 단원 하나에 약 1,500원(어림)이고, 끝나면 실제 금액이 상태줄에 나옵니다.</div>
+<!-- ============================================================ AI (선택) -->
+<section class="area" id="ai" data-title="AI (선택)">
+  <div class="deck"><div class="card">
+    <article class="step" data-tab="AI 설정">
+      <div class="txt">
+        <h2>AI 설정 — 쓰고 싶을 때만</h2>
+        <ul class="pts">
+          <li><span class="btn">더보기 ▾</span> → <span class="btn">✦ AI 설정</span>에서 켜고 Claude API 키를 넣습니다.</li>
+          <li>키는 <em>이 브라우저에만</em> 저장되고 프로젝트 파일에는 들어가지 않습니다.</li>
+        </ul>
+        <p class="info">보내는 것은 파일 이름, 파일 안 글자(앞부분), 쪽마다 지면 글자뿐입니다. 그림은 보내지 않습니다.</p>
+        <p class="info">비용은 40쪽 단원 하나에 약 1,500원(어림)이고, 끝나면 실제 금액이 상태줄에 나옵니다.</p>
+      </div>
+      <div class="panel"><h4>예시 화면</h4><p class="info">교과서 지면이 찍혀 있어 공개본에는 넣지 않았습니다. 생성기를 직접 열어 보세요.</p></div>
+    </article>
+    <article class="step" data-tab="AI로 정하기·채택">
+      <div class="txt">
+        <h2>AI로 정하기 · 채택</h2>
+        <ul class="pts">
+          <li>쪽 찾기 표의 <span class="btn">✦ AI로 정하기</span>를 누르면 「정해 주세요」와 근거가 약한 줄을 AI가 채웁니다.</li>
+          <li>AI가 붙인 버튼에는 <em>보라색 점선과 「AI」 표시</em>가 붙습니다. 맞으면 <span class="btn">✓ 채택</span>, 아니면 옮기거나 지웁니다.</li>
+          <li>다 훑어봤다면 <em>검증</em>의 <span class="btn">AI 제안 모두 채택</span>으로 한꺼번에 채택합니다.</li>
+        </ul>
+        <p class="info">채택하지 않은 AI 버튼이 남아 있으면 배포용으로 내보낼 수 없습니다.</p>
+      </div>
+      <div class="panel">
+        <h4>AI 버튼은 이렇게 다룹니다</h4>
+        <ul class="checklist">
+          <li><span class="ic">✦</span><div><b>표에서 고르기</b><span>보라색 「AI · 봐 주세요」 줄을 확인하고 이대로 초안 만들기</span></div></li>
+          <li><span class="ic">👀</span><div><b>지면에서 확인</b><span>버튼을 누르면 속성 맨 위에 AI가 고른 이유가 나옵니다</span></div></li>
+          <li><span class="ic">✓</span><div><b>채택</b><span>맞으면 채택, 틀리면 옮기거나 종류를 바꾼 뒤 채택</span></div></li>
+          <li><span class="ic">✋</span><div><b>사람이 고친 줄</b><span>표에서 직접 고친 줄은 AI 표시를 달지 않습니다</span></div></li>
+        </ul>
+      </div>
+    </article>
+  </div></div>
+</section>
+
 </main>
+<footer class="wrap">자세한 순서는 저장소 README 의 「웹에 올리기」를 보세요.</footer>
+<div class="zoom" id="zoom"><img alt=""></div>
+
+<script>
+(function () {
+  "use strict";
+  const areas = [...document.querySelectorAll(".area")];
+  const bar = document.querySelector(".areas .wrap");
+  const ARROW = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+  /* 영역 탭 */
+  areas.forEach(a => {
+    const b = document.createElement("button");
+    b.type = "button"; b.role = "tab"; b.textContent = a.dataset.title; b.dataset.area = a.id;
+    b.onclick = () => go(a.id, 0, true);
+    bar.appendChild(b);
+  });
+  /* 영역마다 단계 번호·좌우 넘기기·아래 단계 탭 */
+  const state = {};
+  areas.forEach(a => {
+    const steps = [...a.querySelectorAll(".step")];
+    if (!steps.length) return;
+    const deck = a.querySelector(".deck");
+    if (steps.length === 1) deck.classList.add("single");
+    steps.forEach((s, i) => {
+      const h = s.querySelector("h2"); const no = document.createElement("span");
+      no.className = "no"; no.textContent = String(i + 1).padStart(2, "0"); h.prepend(no);
+    });
+    const prev = document.createElement("button"), next = document.createElement("button");
+    prev.className = "nav prev"; next.className = "nav next";
+    prev.setAttribute("aria-label", "이전 단계"); next.setAttribute("aria-label", "다음 단계");
+    prev.innerHTML = ARROW("M15 18l-6-6 6-6"); next.innerHTML = ARROW("M9 6l6 6-6 6");
+    prev.onclick = () => go(a.id, state[a.id] - 1, true); next.onclick = () => go(a.id, state[a.id] + 1, true);
+    deck.append(prev, next);
+    const tabs = document.createElement("div"); tabs.className = "tabs"; tabs.role = "tablist";
+    steps.forEach((s, i) => {
+      const t = document.createElement("button"); t.type = "button"; t.role = "tab";
+      t.textContent = s.dataset.tab; t.title = s.dataset.tab; t.onclick = () => go(a.id, i, true);
+      tabs.appendChild(t);
+    });
+    deck.appendChild(tabs);
+    state[a.id] = 0;
+  });
+  function go(id, i, push) {
+    const a = document.getElementById(id) || areas[0];
+    areas.forEach(x => x.classList.toggle("on", x === a));
+    bar.querySelectorAll("button").forEach(b => b.setAttribute("aria-selected", b.dataset.area === a.id));
+    const steps = [...a.querySelectorAll(".step")];
+    if (steps.length) {
+      i = Math.max(0, Math.min(steps.length - 1, i | 0)); state[a.id] = i;
+      steps.forEach((s, k) => s.classList.toggle("on", k === i));
+      a.querySelectorAll(".tabs button").forEach((t, k) => { t.setAttribute("aria-selected", k === i); if (k === i && push) t.scrollIntoView({ block: "nearest", inline: "nearest" }); });
+      a.querySelector(".nav.prev").disabled = i === 0;
+      a.querySelector(".nav.next").disabled = i === steps.length - 1;
+    }
+    const h = "#" + a.id + (steps.length > 1 ? "-" + (i + 1) : "");
+    if (push && location.hash !== h) history.replaceState(null, "", h);
+  }
+  /* 주소 #make-3 → 처음 만들기 3단계 */
+  const m = location.hash.match(/^#([a-z]+)(?:-(\d+))?$/);
+  go(m ? m[1] : areas[0].id, m && m[2] ? +m[2] - 1 : 0, false);
+  addEventListener("hashchange", () => { const n = location.hash.match(/^#([a-z]+)(?:-(\d+))?$/); if (n) go(n[1], n[2] ? +n[2] - 1 : 0, false); });
+  /* 좌우 방향키로 단계 넘기기 */
+  document.addEventListener("keydown", e => {
+    if (e.target.closest("input,textarea,select") || zoom.classList.contains("on") && e.key !== "Escape") return;
+    const a = areas.find(x => x.classList.contains("on")); if (!a || !(a.id in state)) return;
+    if (e.key === "ArrowRight") go(a.id, state[a.id] + 1, true);
+    if (e.key === "ArrowLeft") go(a.id, state[a.id] - 1, true);
+  });
+  /* 그림 크게 보기 */
+  const zoom = document.getElementById("zoom"), zimg = zoom.querySelector("img");
+  document.addEventListener("click", e => { const im = e.target.closest(".shot img"); if (!im) return; zimg.src = im.src; zimg.alt = im.alt; zoom.classList.add("on"); });
+  zoom.onclick = () => zoom.classList.remove("on");
+  document.addEventListener("keydown", e => { if (e.key === "Escape") zoom.classList.remove("on"); });
+})();
+</script>
 </body>
 </html>

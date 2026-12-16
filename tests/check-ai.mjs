@@ -3,17 +3,18 @@ import { chromium } from "playwright-core";
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { ROOT, OUT, EXE, page as pageUrl, report } from "./_env.mjs";
+import { ROOT, OUT, EXE, page as pageUrl, report, SCIENCE2, SRC_PAGE } from "./_env.mjs";
 const out = []; const ok = (n, c, x) => out.push(`${c ? "통과" : "실패"} · ${n}${x ? " — " + x : ""}`);
 const b = await chromium.launch({ executablePath: EXE });
 
 async function open(block, keepGuess) {
   const ctx = await b.newContext({ acceptDownloads: true });
+  await ctx.addInitScript({ path: SCIENCE2 });   // 과학2 를 기본 교과로 (시험 전용)
   if (block) await ctx.route(/ai-place\.js$/, r => r.abort());
   const p = await ctx.newPage(); const errs = [];
   p.on("pageerror", e => errs.push(e.message));
   p.on("console", m => m.type() === "error" && !/ai-place\.js|ERR_FAILED/.test(m.text()) && errs.push(m.text()));
-  await p.goto(pageUrl("index.html"));
+  await p.goto(pageUrl(block ? SRC_PAGE : "index.html"));
   await p.evaluate(keepGuess => {
     document.querySelectorAll(".wiz-back, .start-back").forEach(x => x.remove());
     const c = window.__ebookCore;
@@ -158,7 +159,7 @@ await g.p.evaluate(() => {
     return { status: 200, json: { model: body.model, stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify(a) }], usage: { input_tokens: 300, output_tokens: 80 } } };
   });
 });
-const GS = `["밀도 측정 활동지.txt", "정리 노트.txt", "알 수 없는 파일.txt"].map(n => new File(["가나다"], n))`;
+const GS = `["밀도 측정 활동지.txt", "정리 노트.txt", "알 수 없는 파일.txt"].map((n, i) => new File(["가나다" + " ".repeat(i)], n))`;   // 내용이 같으면 사본으로 보고 하나만 붙이므로(2026-12-15) 공백으로 바이트만 다르게
 g.p.evaluate(`window.__ebook.draftFromFolder(${GS})`);
 await g.p.waitForSelector(".modal.gs", { timeout: 60000 });
 const gb = await g.p.textContent(".modal.gs [data-ai]");

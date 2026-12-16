@@ -124,10 +124,11 @@ function render() {
         <div class="st-field">
           <label>② 교과서 PDF</label>
           <label class="st-drop ${V.pdf ? "ok" : ""}" data-drop="pdf">
-            <input type="file" accept="application/pdf,.pdf" hidden data-in="pdf">
+            <input type="file" webkitdirectory directory multiple hidden data-in="pdf">
             ${V.pdf
-              ? `<b>📄 ${esc(V.pdf.name)}</b><span class="muted">${(V.pdf.size / 1048576).toFixed(1)}MB · 다른 PDF를 고르려면 누르세요</span>`
-              : `<span class="st-ico">📄</span><b>교과서 PDF를 끌어다 놓거나 눌러서 고르세요</b>`}
+              ? `<b>📄 ${esc(V.pdf.name)}</b><span class="muted">${(V.pdf.size / 1048576).toFixed(1)}MB · 다른 폴더에서 고르려면 누르세요</span>`
+              : `<span class="st-ico">📄</span><b>눌러서 교과서 PDF가 든 폴더를 고르세요</b>
+                 <span class="muted">PDF가 여러 개면 고르는 창이 뜹니다</span>`}
           </label>
         </div>
         <div class="st-field">
@@ -136,8 +137,8 @@ function render() {
             <input type="file" webkitdirectory directory multiple hidden data-in="docs">
             ${V.docs
               ? `<b>📂 ${esc(V.docsName || "자료")}</b><span class="muted">자료 ${V.docs.length}개 · 다른 폴더를 고르려면 누르세요</span>`
-              : `<span class="st-ico">📂</span><b>자료를 모아 둔 폴더를 끌어다 놓거나 눌러서 고르세요</b>
-                 <span class="muted">파일 이름 예: 16_WS_탐구 활동지.hwp → 16쪽 활동지 버튼</span>`}
+              : `<span class="st-ico">📂</span><b>눌러서 자료를 모아 둔 폴더를 고르세요</b>
+                 <span class="muted">파일 이름 예: 16_탐구 활동지.hwp → 16쪽에 「탐구 활동지」 버튼</span>`}
           </label>
           ${V.docs ? `<button class="t link" data-act="docs-clear">자료 폴더 빼기</button>` : ""}
         </div>
@@ -186,10 +187,15 @@ function bind() {
       } catch (_) { C().toast("고른 파일은 교과 설정 파일이 아닙니다. 개발 담당에게 받은 교과 설정 파일(.json)을 골라 주세요.", true); }
     });
   };
-  q("[data-in=pdf]").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) setPdf(f); };
+  q("[data-in=pdf]").onchange = e => {          // 폴더를 고르면 그 속 PDF 를 넣는다 (2026-12-17)
+    const fs = Array.from(e.target.files); e.target.value = "";
+    const v = V;
+    if (fs.length) C().choosePdf(fs).then(f => { if (f && V === v) setPdf(f); });
+  };
   q("[data-in=docs]").onchange = e => {
     const fs = Array.from(e.target.files); e.target.value = "";
-    if (fs.length) setDocs(fs, (fs[0].webkitRelativePath || "").split("/")[0]);
+    const v = V;
+    if (fs.length) C().readableOrWarn(fs[0]).then(ok => { if (ok && V === v) setDocs(fs, (fs[0].webkitRelativePath || "").split("/")[0]); });
   };
   /* 끌어다 놓기 — 어느 칸에 놓든 PDF 는 PDF 칸으로, 폴더는 자료 칸으로 */
   const card = q("[data-p=card]");

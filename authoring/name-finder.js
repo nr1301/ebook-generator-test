@@ -134,6 +134,6 @@
       const h = await dir.getFileHandle(to, { create: true }), w = await h.createWritable(); await w.write(r.file); await w.close(); n++;
       $("#save-val").textContent = `복사하는 중 ${n}…`;
     }
-    $("#save-val").textContent = `${n}개를 새 이름으로 복사했습니다` + (left.length ? ` · 쪽을 정하지 않은 ${left.length}개는 뺐습니다` : "") + ". 이 폴더로 「자료 폴더로 초안 만들기」를 하면 됩니다.";
+    $("#save-val").textContent = `${n}개를 새 이름으로 복사했습니다` + (left.length ? ` · 쪽을 정하지 않은 ${left.length}개는 뺐습니다` : "") + ". 이 폴더로 「자료 폴더 지정하기」를 하면 됩니다.";
   });
 })();

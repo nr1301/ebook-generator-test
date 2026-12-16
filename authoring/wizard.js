@@ -207,7 +207,7 @@ function step1(body) {
     </div>
     <div class="wiz-field">
       <label for="wiz-title">이북 제목</label>
-      <input type="text" id="wiz-title" value="${esc(W.title)}" placeholder="예: 중학교 과학2" maxlength="60">
+      <input type="text" id="wiz-title" value="${esc(W.title)}" placeholder="예: 중학교 정보" maxlength="60">
     </div>`;
   const list = body.querySelector(".wiz-profiles");
   const cards = W.profiles.slice();
@@ -278,7 +278,7 @@ function step2(body) {
         <input type="file" webkitdirectory directory multiple hidden data-in="folder">
         ${loaded
           ? `<b>${esc(W.mi.source || W.folder)}</b><span>지면 ${loaded}장 · 쪽번호를 꼬리말에서 ${W.pages.filter(p => p.num).length}장 읽었습니다</span><span class="muted">다른 폴더를 고르려면 누르세요</span>`
-          : `<b>폴더 고르기</b><span class="muted">예: 미래엔_과학2_교과서_1_물질의특성_지면</span>`}
+          : `<b>폴더 고르기</b><span class="muted">예: 미래엔_정보_교과서_지면</span>`}
       </label>
       ${loaded ? strip() : ""}${links("folder")}`;
     body.querySelector("[data-in=folder]").onchange = e => { readFolder(e.target.files); e.target.value = ""; };
@@ -318,10 +318,10 @@ function step2(body) {
   body.innerHTML = `
     <p class="wiz-lead">교과서 PDF를 고르세요. 쪽마다 지면 이미지로 바꾸고, 쪽번호와 단원 이름도 함께 읽습니다.</p>
     <label class="wiz-drop ${W.pdf ? "ok" : ""}" data-p="drop">
-      <input type="file" accept="application/pdf,.pdf" hidden data-in="pdf">
+      <input type="file" webkitdirectory directory multiple hidden data-in="pdf">
       ${W.pdf
-        ? `<b>${esc(W.pdf.name)}</b><span>${W.pdfPages ? `모두 ${W.pdfPages}쪽 · ${(W.pdf.size / 1048576).toFixed(1)}MB` : "읽는 중…"}</span><span class="muted">다른 PDF를 고르려면 누르세요</span>`
-        : `<b>교과서 PDF 고르기</b><span class="muted">여기로 끌어다 놓아도 됩니다</span>`}
+        ? `<b>${esc(W.pdf.name)}</b><span>${W.pdfPages ? `모두 ${W.pdfPages}쪽 · ${(W.pdf.size / 1048576).toFixed(1)}MB` : "읽는 중…"}</span><span class="muted">다른 폴더에서 고르려면 누르세요</span>`
+        : `<b>교과서 PDF가 든 폴더 고르기</b><span class="muted">PDF가 여러 개면 고르는 창이 뜹니다</span>`}
     </label>
     ${W.pdf && W.pdfPages ? `
       <div class="wiz-field inline-range">
@@ -336,7 +336,10 @@ function step2(body) {
         : "이 브라우저는 폴더 저장을 지원하지 않아 변환 결과가 이번 작업에만 남습니다. 크롬이나 엣지를 권합니다."}</span></div>` : ""}
     ${links("pdf")}`;
   const inp = body.querySelector("[data-in=pdf]");
-  inp.onchange = e => { if (e.target.files[0]) setPdf(e.target.files[0]); e.target.value = ""; };
+  inp.onchange = e => {                          // 폴더를 고르면 그 속 PDF 를 넣는다 (2026-12-17)
+    const fs = Array.from(e.target.files); e.target.value = "";
+    if (fs.length) window.__ebookCore.choosePdf(fs).then(f => { if (f && W) setPdf(f); });
+  };
   const drop = body.querySelector("[data-p=drop]");
   drop.addEventListener("dragover", e => { e.preventDefault(); drop.classList.add("hover"); });
   drop.addEventListener("dragleave", () => drop.classList.remove("hover"));
@@ -386,7 +389,7 @@ async function setPdf(file) {
     W.range = { first: 1, last: W.pdfPages };
   } catch (e) {
     W.pdf = null;
-    toastErr("PDF를 열지 못했습니다. 암호가 걸려 있거나 손상된 파일일 수 있습니다.");
+    toastErr(C().pdfOpenError(e, file.name));
   }
   if (W) render();
 }
@@ -637,9 +640,11 @@ async function quick(o) {
     W.pdfPages = await window.EbookIngest.pageCountOf(o.pdf);
     W.range = { first: 1, last: W.pdfPages };
   } catch (e) {
+    /* 첫 화면에서 이미 PDF 를 골랐다 — 여기서 PDF 고르기 칸을 다시 보이면 「또 고르라」로 보인다(2026-12-17 나리님).
+       창을 닫고 첫 화면(뒤에 그대로 있음)으로 돌아가 까닭을 알린다 */
     if (!W) return;
-    W.pdf = null; render();
-    toastErr("PDF를 열지 못했습니다. 암호가 걸려 있거나 손상된 파일일 수 있습니다.");
+    close();
+    toastErr(C().pdfOpenError(e, o.pdf.name) + " — 첫 화면으로 돌아왔습니다.");
     return;
   }
   if (!W) return;

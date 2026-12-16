@@ -8,7 +8,12 @@
    자리 정하는 순서 (AI 없음):
      ① 그림 자료 → 지면에서 그 그림을 찾아(특징점 대조) 그림 오른쪽 위 모서리
      ② 버튼 이름과 같은 글자가 지면에 있으면(「학습 목표」「생각 열기」…) → 그 제목 옆 빈 자리
+     ②-1 소단원에 딸린 자료(수업 PPT·학습 지도안·개념 정리) → 소단원 제목 줄 높이에서 본문 오른쪽 끝에 붙여 한 줄
+         (오른쪽부터 수업 PPT · 개념 정리 · 학습 지도안). 단서 없는 애니메이션은 그 줄 맨 오른쪽 버튼 바로 아래
+         (2026-12-15 정보1 1단원 완성본 채점: 사람은 「개념 정리|수업 PPT」를 쪽 오른쪽 끝(x≈0.85, y≈0.05)에,
+          애니메이션은 수업 PPT 아래(y≈0.08)에 둔다. 전에는 제목 바로 뒤(x≈0.64)·애니메이션은 쪽 맨 위 여백이었다)
      ③ 나머지 → 같은 종류가 이미 놓였으면 그 아래, 아니면 그 쪽 바깥 위 머리 → 바깥 여백
+         단, 활동지·수행평가·프로젝트 보고서는 쪽 왼쪽 여백(y 0.14 부터 아래로) — 완성본은 활동 꼭지 표시 아래 왼쪽에 둔다
    빈 자리 = 지면 그림이 거의 흰 곳 + 글자 상자 밖 + 다른 버튼과 안 겹치는 곳
 
    이 파일과 index.html 의 <script> 한 줄을 지우면 예전처럼 왼쪽 위에 쌓는다.
@@ -24,7 +29,7 @@ const nz = s => String(s || "").replace(/[\s·\-_.()]/g, "");
 function loadScript(src) {
   return new Promise((res, rej) => {
     if (document.querySelector(`script[data-lazy="${src}"]`)) return res();
-    const s = document.createElement("script"); s.src = src; s.dataset.lazy = src;
+    const s = document.createElement("script"); s.src = (window.__inlineSrc && window.__inlineSrc("authoring/" + src)) || src; s.dataset.lazy = src;   // 한 파일 판이면 HTML 안에서 (build-single)
     s.onload = () => res(); s.onerror = () => rej(new Error(src)); document.head.appendChild(s);
   });
 }
@@ -92,6 +97,44 @@ function findText(L, label, used) {
   hits.sort((a, b) => b.h - a.h || a.r[1] - b.r[1]);
   used.add(hits[0].id);
   return hits[0].r;
+}
+
+/* 쪽 위쪽(30% 안)에서 가장 큰 글씨 줄 = 소단원 제목. 숫자만 있는 줄(「01」 같은 번호)은 뺀다 */
+const LESSON_BTN = new Set(["class-ppt", "lesson-plan", "concept-note"]);
+const LESSON_ORDER = ["class-ppt", "concept-note", "lesson-plan"];          // 오른쪽 끝부터
+const SECTION_BTN = new Set(["perf-sheet", "perf-task", "project-report"]); // 쪽 왼쪽 여백에 세로로
+/* 본문 글자의 오른쪽 끝 (쪽 머리·꼬리 줄은 빼고) — 소단원 자료 줄을 여기에 맞춘다 */
+function textRight(L) {
+  const xs = L.filter(l => l.cy > 0.15 && l.cy < 0.9).map(l => l.x1);
+  // 완성본은 본문 끝보다 조금 바깥(≈0.94)까지 붙인다 — 본문이 좁은 쪽도 0.94 까지
+  return Math.min(0.988, Math.max(0.94, xs.length ? Math.max(...xs) : 0));
+}
+function headingLine(L) {
+  let best = null;
+  for (const l of L) {
+    if (l.cy > 0.3) continue;
+    const t = nz(l.ws.map(w => w.t).join(""));
+    if (t.length < 3 || /^\d+$/.test(t)) continue;
+    const h = Math.max(...l.ws.map(w => w.b[3]));
+    if (!best || h > best.h * 1.15) best = { h, r: [l.x0, Math.min(...l.ws.map(w => w.b[1])), l.x1, Math.max(...l.ws.map(w => w.b[1] + w.b[3]))] };
+  }
+  return best && best.h >= 0.014 ? best.r : null;
+}
+
+/* 글자 상자 = 낱말 상자 + 줄 상자. 줄 상자도 넣는 까닭: 큰 제목은 낱말 사이가 넓어 그 틈이 빈 자리로 보인다
+   (2026-12-16 정보1 9쪽: 「컴퓨팅 시스템」 두 낱말 사이에 그림 보기 버튼이 들어감) */
+function textBoxes(words, L) {
+  const out = (words || []).filter(w => w && w.b);
+  for (const l of L || []) {
+    const y0 = Math.min(...l.ws.map(w => w.b[1])), y1 = Math.max(...l.ws.map(w => w.b[1] + w.b[3]));
+    if (l.ws.length > 1) out.push({ b: [l.x0, y0, l.x1 - l.x0, y1 - y0] });
+  }
+  return out;
+}
+/* 사각형이 지면 글자 상자와 겹치나 (그림 화소는 따지지 않음) */
+function onText(words, r) {
+  const p = 0.002;
+  return (words || []).some(w => { if (!w || !w.b) return false; const [x, y, ww, hh] = w.b; return r[0] < x + ww + p && r[2] > x - p && r[1] < y + hh + p && r[3] > y - p; });
 }
 
 /* ---------------------------------------------------------------- 자리 찾기 */
@@ -167,7 +210,7 @@ async function place(hints, core) {
       if (!Array.isArray(words)) { try { words = JSON.parse(await words.text()).words || []; } catch (_) { words = []; } S.pageText[idx] = words; }
       const aspect = core.pageAspect(idx);
       const fm = await freeMap(S.bgFiles[idx], words, aspect);
-      const L = lines(words), usedText = new Set();
+      const L = lines(words), usedText = new Set(), TB = textBoxes(words, L);
       const mine = new Set(list.map(h => h.o));
       const placed = core.occupiedRects(idx, mine);
       const outerLeft = (S.book.spread && S.book.spread.firstPageAlone) ? idx % 2 === 0 : idx % 2 === 1;
@@ -205,7 +248,10 @@ async function place(hints, core) {
         }
         if (box && box[2] - box[0] > 0.02 && box[3] - box[1] > 0.02) {
           const [x0, y0, x1, y1] = box, g = 0.004;
-          const c = [[x1 - w - g, y0 + g], [x1 + g, y0], [x1 - w - g, y1 - hh - g], [x0 + g, y0 + g], [x0, y1 + g]].find(([x, y]) => { const r = [x, y, x + w, y + hh]; return inPage(r, 0.008) && !overlaps(r, placed); });
+          // 그림 위는 덮어도 되지만 글자는 덮지 않는다 (2026-12-14 정보1 101쪽: 제목·코드 블록 글자 위에 놓였다)
+          // 그림 바로 바깥 오른쪽 위가 비어 있으면 거기 먼저 — 그림 속 글자(코드 블록·화면 캡처)는 글자 층이 없어 덮어도 모른다
+          const outside = [[x1 + g, y0], [x1 - w, y0 - hh - g]].find(([x, y]) => { const r = [x, y, x + w, y + hh]; return inPage(r, 0.008) && !overlaps(r, placed) && !onText(TB, r) && fm.busyFrac(r) <= 0.02; });
+          const c = outside || [[x1 - w - g, y0 + g], [x1 + g, y0], [x1 - w - g, y1 - hh - g], [x0 + g, y0 + g], [x0, y1 + g]].find(([x, y]) => { const r = [x, y, x + w, y + hh]; return inPage(r, 0.008) && !overlaps(r, placed) && !onText(TB, r); });
           if (c) { put(h, c[0], c[1], w, hh, "figure"); continue; }
           const s = nearSpot(fm, placed, w, hh, box, "right");
           if (s) { put(h, s[0], s[1], w, hh, "figure"); continue; }
@@ -222,6 +268,42 @@ async function place(hints, core) {
         const s = nearSpot(fm, placed, w, hh, a, "right", [0.02, 0.06], 0.2);
         if (s) { const r = put(h, s[0], s[1], w, hh, "text"); firstText = firstText || r; } else rest2.push(h);
       }
+      // ②-1 소단원 자료 → 소단원 제목 줄 높이, 본문 오른쪽 끝에서 왼쪽으로 한 줄 (자리가 막히면 제목 오른쪽 빈 곳)
+      const lessonHs = rest2.filter(h => LESSON_BTN.has(h.o.buttonId))
+        .sort((a, b) => LESSON_ORDER.indexOf(a.o.buttonId) - LESSON_ORDER.indexOf(b.o.buttonId));
+      const head = headingLine(L);
+      let rowEnd = null;            // 줄 맨 오른쪽 버튼 — 단서 없는 애니메이션을 그 아래에
+      if (head && lessonHs.length) {
+        let x1 = textRight(L), anchor = head;
+        const y = Math.max(0.012, head[1]);
+        for (const h of lessonHs) {
+          const [w, hh] = size(h.o);
+          const r = [x1 - w, y, x1, y + hh];
+          let got = null;
+          if (r[0] > head[2] - 0.01 && inPage(r, 0.008) && !overlaps(r, placed) && !onText(TB, r) && fm.busyFrac(r) <= 0.15) got = put(h, r[0], y, w, hh, "text");
+          else { const s = nearSpot(fm, placed, w, hh, anchor, "right", [0.02, 0.06], 0.3); if (s) got = put(h, s[0], s[1], w, hh, "text"); }
+          if (!got) continue;
+          rest2.splice(rest2.indexOf(h), 1);
+          if (!rowEnd || got[2] > rowEnd[2]) rowEnd = got;
+          x1 = got[0] - 0.008; anchor = got;
+        }
+      }
+      // 단서 없는 애니메이션 → 소단원 자료 줄 맨 오른쪽 아래, 그 줄이 없으면 제목 줄 높이 오른쪽 끝
+      for (const h of rest2.filter(h => h.o.buttonId === "animation")) {
+        const [w, hh] = size(h.o);
+        const ok = (x, y, tol) => { const rr = [x, y, x + w, y + hh]; return inPage(rr, 0.008) && !overlaps(rr, placed) && !onText(TB, rr) && fm.busyFrac(rr) <= tol; };
+        let c = null;
+        if (rowEnd) {
+          c = [[rowEnd[2] - w, rowEnd[3] + 0.006]].find(([x, y]) => ok(x, y, 0.15)) || nearSpot(fm, placed, w, hh, rowEnd, "down", [0.02, 0.06], 0.12);
+        } else if (head) {
+          // 단원 도입 쪽처럼 소단원 자료가 없으면 제목 줄 높이 오른쪽 끝 — 띠 그림 위는 괜찮고 글자만 피한다 (완성본 10쪽)
+          const x = textRight(L) - w;
+          for (let y = 0.012; y <= head[3] && !c; y += 0.006) if (ok(x, y, 1)) c = [x, y];
+        }
+        if (!c) continue;
+        const got = put(h, c[0], c[1], w, hh, "text"); rest2.splice(rest2.indexOf(h), 1);
+        if (rowEnd) rowEnd = got;
+      }
       // ③ 나머지 — 같은 종류 아래 → 첫 제목 옆 → 바깥 머리·여백
       rest2.sort((a, b) => String(a.o.buttonId).localeCompare(String(b.o.buttonId)) || String(a.o.label).localeCompare(String(b.o.label), "ko", { numeric: true }));
       for (const h of rest2) {
@@ -230,6 +312,8 @@ async function place(hints, core) {
         const near = lastOf[h.o.buttonId] || firstText;
         let s = null;
         if (lastOf[h.o.buttonId]) s = nearSpot(fm, placed, w, hh, lastOf[h.o.buttonId], "down", [0.02], 0.12);
+        // 활동지·수행평가·프로젝트 보고서 → 쪽 왼쪽 여백, 활동 제목 아래(y 0.14)부터 (2026-12-15 1단원 완성본)
+        if (!s && SECTION_BTN.has(h.o.buttonId)) s = railSpot(fm, placed, w, hh, true, 0.14, [0.02]);
         if (!s && firstText) s = nearSpot(fm, placed, w, hh, firstText, "down", [0.02], 0.12);
         if (!s) s = railSpot(fm, placed, w, hh, outerLeft, 0.012, [0.02]);
         if (!s && near) s = nearSpot(fm, placed, w, hh, near, "down", [0.06, 0.15], 0.25);
@@ -243,5 +327,5 @@ async function place(hints, core) {
   return st;
 }
 
-window.EbookAutoPlace = { place, _lines: lines, _findText: findText };
+window.EbookAutoPlace = { place, _lines: lines, _textBoxes: textBoxes, _onText: onText, _findText: findText, _headingLine: headingLine };
 })();

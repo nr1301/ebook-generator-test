@@ -1,10 +1,11 @@
 // 2026-12-06 디자인 개편 확인 — 확대·축소 좌표, 도구 줄, 쪽 목록, 미리보기, 스크린샷
 import { chromium } from "playwright-core";
-import { OUT, EXE, page as pageUrl, report } from "./_env.mjs";
+import { OUT, EXE, page as pageUrl, report, SCIENCE2 } from "./_env.mjs";
 const D = OUT;
 const out = []; const ok = (n, c, x) => out.push(`${c ? "통과" : "실패"} · ${n}${x ? " — " + x : ""}`);
 const b = await chromium.launch({ executablePath: EXE });
 const ctx = await b.newContext({ viewport: { width: 1366, height: 768 } });
+await ctx.addInitScript({ path: SCIENCE2 });   // 과학2 를 기본 교과로 (시험 전용)
 const p = await ctx.newPage(); const errs = [];
 p.on("pageerror", e => errs.push(e.message)); p.on("console", m => m.type() === "error" && errs.push(m.text()));
 await p.goto(pageUrl("index.html"));
@@ -61,6 +62,13 @@ await p.keyboard.down("Space"); await p.mouse.move(bb.x, bb.y); await p.mouse.do
 const after = await p.evaluate(() => ({ at: JSON.stringify(window.__ebook.S.pages[19].objects[1].at), l: document.querySelector("#stage").scrollLeft }));
 ok("Space+끌기 = 화면 이동, 버튼은 그대로", before.at === after.at && after.l !== before.l, JSON.stringify([before, after]));
 await p.click("#zoom-fit");
+/* 2026-12-13 — 「화면에 맞춤」(100%)은 스크롤 막대 없이 한 화면에 들어가야 한다 (둘레 여백 24→32px 를 계산이 못 따라가 16px 넘쳤었다) */
+for (const vp of [{ width: 1366, height: 768 }, { width: 1917, height: 1029 }]) {
+  await p.setViewportSize(vp); await p.click("#zoom-fit"); await p.waitForTimeout(150);
+  const f = await p.evaluate(() => { const s = document.querySelector("#stage"); return { w: s.scrollWidth - s.clientWidth, h: s.scrollHeight - s.clientHeight, z: document.querySelector("#zoom-val").textContent }; });
+  ok(`화면에 맞춤 = 100%, 스크롤 없음 (${vp.width}×${vp.height})`, f.w <= 0 && f.h <= 0 && f.z === "100%", JSON.stringify(f));
+}
+await p.setViewportSize({ width: 1366, height: 768 }); await p.click("#zoom-fit");
 
 // 도구 줄: 크기 바꾸기·삭제
 await p.evaluate(() => { const S = window.__ebook.S; S.selId = S.pages[19].objects[1].id; window.__ebookCore.renderAll(); });

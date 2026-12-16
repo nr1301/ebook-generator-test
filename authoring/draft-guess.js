@@ -26,7 +26,7 @@ function loadScript(src) {
   return new Promise((res, rej) => {
     if (document.querySelector(`script[data-lazy="${src}"]`)) return res();
     const s = document.createElement("script");
-    s.src = src; s.dataset.lazy = src;
+    s.src = (window.__inlineSrc && window.__inlineSrc("authoring/" + src)) || src; s.dataset.lazy = src;   // 한 파일 판이면 HTML 안에서 (build-single)
     s.onload = () => res(); s.onerror = () => rej(new Error(src + " 를 읽지 못했습니다"));
     document.head.appendChild(s);
   });

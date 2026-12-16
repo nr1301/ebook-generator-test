@@ -1,6 +1,6 @@
 // 시험 여러 개를 차례로 돌리고 통과·실패 수를 모은다. 하나라도 실패면 종료 코드 1
 import { spawnSync } from "node:child_process";
-const files = ["check-usability.mjs", "check-cms-autosave.mjs", "check-design.mjs", "check-ai.mjs", "check-start.mjs"];
+const files = ["check-usability.mjs", "check-cms-autosave.mjs", "check-design.mjs", "check-ai.mjs", "check-start.mjs", "check-preview.mjs", "check-single.mjs"];
 let pass = 0, fail = 0;
 for (const f of files) {
   console.log(`\n== ${f}`);

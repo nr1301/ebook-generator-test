@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>e-book 뷰어</title>
+<link rel="stylesheet" href="viewer.css">
+</head>
+<body>
+<!-- 2026-12-16 나리님: 교과서가 제일 크게 — 머리 띠 없음. 설정 단추는 오른쪽 위에 겹쳐 두고(연결 표시는 설정 안), 조작부와 함께 잠시 뒤 숨는다 -->
+<div id="hud" class="hud">
+  <button id="btn-settings" class="ib" title="설정" aria-label="설정">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+  </button>
+</div>
+
+<main id="stage">
+  <div id="spread"></div>
+  <button id="nav-prev" class="nav hud" aria-label="이전 쪽">‹</button>
+  <button id="nav-next" class="nav hud" aria-label="다음 쪽">›</button>
+</main>
+
+<footer id="foot">  <!-- 처음엔 다 보이다가 3초 뒤 가운데 작은 교과서 단추로 접힌다(클릭하면 펼침) — 2026-12-16 나리님 -->
+  <button id="foot-pill" type="button" aria-label="쪽 이동 막대 펼치기" title="쪽 이동"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 6.5C10 5 7 4.5 3 5v13c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5zM12 6.5v13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span id="pill-page"></span></button>
+  <span class="title"><span id="book-title">e-book 뷰어</span><span id="book-sub" class="sub"></span></span>
+  <input type="range" id="slider" min="0" max="0" value="0" aria-label="쪽 이동">
+  <span class="goto"><input type="number" id="goto" aria-label="쪽 번호"> 쪽 <span id="pageinfo" class="sub"></span></span>
+</footer>
+
+<section id="open" class="panel" hidden>  <!-- 처음엔 숨김 — 열 책이 없거나 불러오기에 실패할 때만 보인다 (2026-12-16 나리님: 이북이 열리기 전 잠깐 뜨는 창 없애기) -->
+  <div class="card">
+    <h1>e-book 뷰어</h1>
+    <p>이북 폴더를 여세요. 생성기에서 저장한 <b>.ebproj.json</b> 과 <b>지면 폴더</b>, <b>자료 파일</b>이 들어 있는 폴더입니다.</p>
+    <label class="big-btn">이북 폴더 열기<input type="file" id="in-folder" webkitdirectory directory multiple hidden></label>
+    <p class="sub">생성기에서 「교사 화면으로 보기」를 누르면 이 화면 없이 바로 열립니다.</p>
+    <p id="open-msg" class="warn"></p>
+  </div>
+</section>
+
+<div id="modal" hidden>
+  <div class="m-box" role="dialog" aria-modal="true">
+    <div class="m-head">
+      <span id="m-title"></span>
+      <span id="m-src" class="src"></span>
+      <span class="grow"></span>
+      <a id="m-dl" class="mb" download hidden>받기</a>
+      <a id="m-new" class="mb" target="_blank" rel="noopener" hidden>새 창</a>
+      <button id="m-close" class="mb" aria-label="닫기">닫기</button>
+    </div>
+    <div id="m-body"></div>
+  </div>
+</div>
+
+<div id="settings" hidden>
+  <div class="s-box">
+    <h3>설정</h3>
+    <p class="s-net"><span id="net" class="net" hidden></span></p>  <!-- 연결 표시: 지면 위 버튼을 가리지 않게 설정 안으로 (2026-12-16) -->
+    <label class="sw"><input type="checkbox" id="s-embedded"> 항상 내장본으로 열기 <span class="sub">— 학교 인터넷이 느릴 때</span></label>
+    <div id="s-dev">
+      <h4>개발용 <span class="sub">(엠티처로 옮기면 사라짐)</span></h4>
+      <label class="sw"><input type="checkbox" id="s-login"> 교사 로그인 상태로 보기</label>
+      <label class="row">네트워크
+        <select id="s-net">
+          <option value="auto">실제로 확인</option>
+          <option value="online">온라인 가정</option>
+          <option value="offline">오프라인 가정</option>
+          <option value="slow">느림 (1.5초 초과)</option>
+        </select>
+      </label>
+    </div>
+    <div class="s-foot"><button id="s-close" class="mb">닫기</button></div>
+  </div>
+</div>
+
+<div id="toast" hidden></div>
+
+<script src="../common/mteacher-adapter.js"></script>
+<script src="../common/doc-preview.js"></script>  <!-- 한글·파워포인트 미리보기 — 지우면 예전처럼 받기만 -->
+<script src="tools.js"></script>  <!-- 오른쪽 도구 막대(판서·보기) — 지우면 도구 막대 없이 -->
+<script src="viewer.js"></script>
+<script>/* 프로그램 파일을 못 읽었을 때 알림 (2026-12-17) — 회사 PC 엣지는 file:// 에서 바깥 .js 를 막는다 */
+window.addEventListener("load", function () {
+  if (window.__viewer) return;
+  var d = document.createElement("div");
+  d.setAttribute("role", "alert");
+  d.style.cssText = "position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(15,23,42,.6);font:15px/1.6 sans-serif";
+  d.innerHTML = '<div style="background:#fff;border-radius:12px;padding:24px 28px;max-width:520px"><b style="font-size:17px">교사 화면 프로그램 파일을 읽지 못했습니다</b><p style="margin:10px 0 0">이 브라우저나 회사 보안 설정이 파일 읽기를 막고 있을 수 있습니다. 크롬으로 열어 보세요. 그래도 같으면 개발 담당에게 알려 주세요.</p></div>';
+  document.body.appendChild(d);
+});
+</script>
+</body>
+</html>

@@ -8,7 +8,12 @@
  */
 (function (root) {
   "use strict";
-  const CFG = { pageLong: 2000, imgLong: 700, th: 0.0003, pageFeats: 1500, imgFeats: 700, ratio: 0.8, minInl: 8 };
+  /* pageKeep: 화소 비교용으로 지면마다 들고 있는 회색 그림의 긴 변. 특징점은 pageLong(2000)에서 뽑고 그림은 줄여 둔다
+     — 2000 그대로 들고 있으면 256쪽(정보1)에서 약 780MB 로 opencv 메모리를 넘어 그림 대조 전체가 숫자 오류로 멈췄다(2026-12-14) */
+  const CFG = { pageLong: 2000, pageKeep: 1000, imgLong: 700, th: 0.0003, pageFeats: 1500, imgFeats: 700, ratio: 0.8, minInl: 8, preFeats: 120, preKeep: 16, preMin: 3 };
+  /* preFeats·preKeep·preMin: 2단계 대조 — 자료 그림의 가장 강한 특징점 120개로 모든 쪽을 먼저 훑어
+     맞는 점이 3개 이상인 쪽 중 많은 순 16쪽만 정밀 대조한다.
+     전에는 모든 쪽을 정밀 대조해서 정보1(256쪽·그림 420개)에 그림 1장 약 12초·영상 1개 약 60초 — 1시간 50분 걸렸다(2026-12-14) */
   let cv = null;
   const tick = () => new Promise(r => setTimeout(r, 0));
 
@@ -93,7 +98,10 @@
           new cv.Point(Math.round((x + ww) * gray.cols) + 2, Math.round((y + hh) * gray.rows) + 2), new cv.Scalar(0), -1);
       }
       const f = features(gray, mask, CFG.pageFeats); mask.delete();
-      out.push({ printed: p.printed, gray, f });
+      const W = gray.cols, H = gray.rows, k = Math.min(1, CFG.pageKeep / Math.max(W, H));
+      let keep = gray;
+      if (k < 1) { keep = new cv.Mat(); cv.resize(gray, keep, new cv.Size(Math.round(W * k), Math.round(H * k)), 0, 0, cv.INTER_AREA); gray.delete(); }
+      out.push({ printed: p.printed, gray: keep, W, H, k, f });
       onProgress && onProgress(i + 1, pages.length); await tick();
     }
     return out;
@@ -117,14 +125,35 @@
     const res = [];
     if (f.n < 5) { f.des.delete(); return res; }
     const bf = new cv.BFMatcher(cv.NORM_HAMMING, false), imgSmall = small(gray);
-    for (const pg of P) {
+    // 1단계: 강한 특징점 일부로 후보 쪽 추리기 (쪽이 preKeep 보다 적으면 건너뜀)
+    let cand = P;
+    if (P.length > CFG.preKeep && f.n > CFG.preFeats) {
+      const head = f.des.rowRange(0, CFG.preFeats), sc = [];
+      for (const pg of P) {
+        if (pg.f.n < 5) continue;
+        const mm = new cv.DMatchVectorVector(); bf.knnMatch(head, pg.f.des, mm, 2);
+        let good = 0;
+        for (let i = 0; i < mm.size(); i++) { const v = mm.get(i); if (v.size() >= 2 && v.get(0).distance < CFG.ratio * v.get(1).distance) good++; v.delete(); }
+        mm.delete();
+        if (good >= CFG.preMin) sc.push([good, pg]);
+      }
+      head.delete();
+      sc.sort((a, b) => b[0] - a[0]); cand = sc.slice(0, CFG.preKeep).map(x => x[1]);
+      await tick();
+    }
+    for (const pg of cand) {
       if (pg.f.n < 5) continue;
       const mm = new cv.DMatchVectorVector(); bf.knnMatch(f.des, pg.f.des, mm, 2);
       const src = [], dst = [];
       for (let i = 0; i < mm.size(); i++) {
-        const v = mm.get(i); if (v.size() < 2) continue;
-        const a = v.get(0), b = v.get(1);
-        if (a.distance < CFG.ratio * b.distance) { dst.push(f.pts[a.queryIdx * 2], f.pts[a.queryIdx * 2 + 1]); src.push(pg.f.pts[a.trainIdx * 2], pg.f.pts[a.trainIdx * 2 + 1]); }
+        // mm.get(i) 는 매번 새 벡터를 만든다 — 지우지 않으면 자료 한 장마다 약 10MB 씩 새서,
+        // 정보1(256쪽)에서 25개쯤 뒤로 모든 그림이 「그림을 읽지 못함」이 됐다(2026-12-14)
+        const v = mm.get(i);
+        if (v.size() >= 2) {
+          const a = v.get(0), b = v.get(1);
+          if (a.distance < CFG.ratio * b.distance) { dst.push(f.pts[a.queryIdx * 2], f.pts[a.queryIdx * 2 + 1]); src.push(pg.f.pts[a.trainIdx * 2], pg.f.pts[a.trainIdx * 2 + 1]); }
+        }
+        v.delete();
       }
       mm.delete();
       if (src.length / 2 < CFG.minInl) continue;
@@ -132,12 +161,16 @@
       const H = cv.findHomography(sM, dM, cv.RANSAC, 5.0, msk);   // 지면 → 자료
       let inl = 0, bx0 = 1, by0 = 1, bx1 = 0, by1 = 0;
       for (let i = 0; i < msk.rows; i++) if (msk.data[i]) {      // 맞은 점들의 지면 위 범위 = 그림이 놓인 자리 (자리 잡기에 씀)
-        inl++; const x = src[i * 2] / pg.gray.cols, y = src[i * 2 + 1] / pg.gray.rows;
+        inl++; const x = src[i * 2] / (pg.W || pg.gray.cols), y = src[i * 2 + 1] / (pg.H || pg.gray.rows);
         if (x < bx0) bx0 = x; if (y < by0) by0 = y; if (x > bx1) bx1 = x; if (y > by1) by1 = y;
       }
       sM.delete(); dM.delete(); msk.delete();
       if (H.empty() || inl < CFG.minInl) { H.delete(); continue; }
       const warped = new cv.Mat();
+      if (pg.k && pg.k < 1) {          // H 는 2000 기준 지면 좌표 → 줄여 둔 그림 좌표로 (H · diag(1/k,1/k,1))
+        const d = H.data64F, q = 1 / pg.k;
+        for (let r = 0; r < 3; r++) { d[r * 3] *= q; d[r * 3 + 1] *= q; }
+      }
       cv.warpPerspective(pg.gray, warped, H, new cv.Size(gray.cols, gray.rows), cv.INTER_LINEAR, cv.BORDER_CONSTANT, new cv.Scalar(255));
       const score = ncc(imgSmall, small(warped)); warped.delete(); H.delete();
       res.push({ printed: pg.printed, inl, ncc: +score.toFixed(3), box: [bx0, by0, bx1, by1].map(v => +v.toFixed(4)) });
