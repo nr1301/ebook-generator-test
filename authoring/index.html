@@ -120,6 +120,9 @@ aside{background:var(--panel);overflow-y:auto;padding:10px 12px 40px}
 }
 .obj.wrap{white-space:normal;border-radius:12px;padding:.35em .6em;text-align:center;display:inline-block}
 .obj.d-icon{padding:0;justify-content:center;border-radius:50%}
+.obj.img{background:none!important;border:none;box-shadow:none;padding:0;border-radius:0;overflow:visible}
+.obj.img .bimg{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none;-webkit-user-drag:none}
+.obj.global.img{outline:1.5px dashed rgba(90,100,114,.7);outline-offset:1px}
 .obj .lbl{overflow:hidden;text-overflow:ellipsis}
 .obj.sel{outline:2px solid var(--accent);outline-offset:2px;z-index:20}
 .obj.bad{outline:2px solid var(--danger);outline-offset:2px}
@@ -674,6 +677,46 @@ details.adv[open]>summary{border-bottom:1px solid var(--line);margin-bottom:10px
 .dp-box .dp-frame{width:100%;height:100%;border:0;background:#fff}
 .dp-box .dp-doc{background:#fff;min-height:100%}
 
+/* 교재 등록·보기 (2026-12-17) ---------------------------------------- */
+.st-prof-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.st-cardwrap{position:relative;display:inline-flex}
+.st-cardwrap .wiz-card{width:100%}
+.st-eye{position:absolute;top:6px;right:6px;width:26px;height:26px;padding:0;border-radius:6px;
+  background:var(--panel);border:1px solid var(--line);cursor:pointer;font-size:13px;line-height:1;
+  display:flex;align-items:center;justify-content:center;opacity:.75}
+.st-eye:hover{opacity:1;border-color:var(--accent)}
+.st-tag{font-size:10px;font-weight:700;color:#5B2FD6;background:#EEE8FF;border-radius:4px;padding:0 5px;vertical-align:1px}
+.modal .foot .grow{flex:1}
+.t.xs{font-size:11px;padding:3px 7px}
+
+/* 보기 모달 */
+.st-prof-modal h4{margin:14px 0 6px;font-size:12.5px;color:var(--ink-dim)}
+.pv-btns{display:flex;flex-wrap:wrap;gap:6px}
+.pv-b{display:inline-flex;align-items:center;border-radius:999px;padding:3px 11px;font-size:12px;font-weight:600;color:#fff}
+.pv-b.pv-img{background:var(--panel-2);border:1px solid var(--line);color:var(--ink);gap:6px;padding:3px 9px 3px 4px}
+.pv-b.pv-img img{height:22px;width:auto;max-width:60px;object-fit:contain;display:block}
+.pv-sws{display:flex;flex-wrap:wrap;gap:10px}
+.pv-sw{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--ink-dim)}
+.pv-sw i{width:13px;height:13px;border-radius:3px;display:inline-block}
+.pv-pts{display:flex;flex-wrap:wrap;gap:6px}
+.pv-pt{font-size:12px;background:var(--panel-2);border:1px solid var(--line);border-radius:6px;padding:3px 9px}
+.pv-pt em{color:var(--ink-dim);font-style:normal}
+
+/* 등록 모달 */
+.st-reg-modal h4{margin:16px 0 8px;font-size:12.5px;color:var(--ink-dim)}
+.st-reg-modal h4 .muted{font-weight:400}
+.rg-field label{display:block;font-size:12px;font-weight:700;color:var(--ink-dim);margin-bottom:6px}
+.rg-field input{width:100%}
+.rg-rows{display:flex;flex-direction:column;gap:8px;margin-bottom:8px}
+.rg-row{display:flex;align-items:center;gap:8px}
+.rg-row .rg-lbl{flex:1;min-width:120px}
+.rg-mode{display:flex;gap:10px;font-size:12px;white-space:nowrap}
+.rg-mode label{display:inline-flex;align-items:center;gap:3px;cursor:pointer}
+.rg-detail{display:inline-flex;align-items:center;gap:6px;min-width:120px}
+.rg-color{width:40px;height:28px;padding:0;border:1px solid var(--line);border-radius:5px;cursor:pointer}
+.rg-thumb{height:26px;width:auto;max-width:70px;object-fit:contain;border:1px solid var(--line);border-radius:4px}
+.rg-del{color:var(--danger)}
+
 </style>
 </head>
 <body>
@@ -699,7 +742,7 @@ details.adv[open]>summary{border-bottom:1px solid var(--line);margin-bottom:10px
       <a class="t" href="name-finder.html" target="_blank" title="파일 이름에 쪽번호가 없는 자료를 내용으로 찾아 규칙 이름으로 바꿔 줍니다 (시험 기능)">🔎 자료 이름 찾기 (쪽번호 없는 자료)</a>
       <button id="btn-export" class="t" title="배포에 쓰는 파일을 압축 파일 하나로 내려받습니다. 개발 담당에게 그대로 보내면 됩니다">배포용 파일로 내보내기</button>
       <label class="t file" title="지면 폴더 없이 그림 파일을 지금 펼침부터 차례로 붙입니다">지면 이미지 직접 넣기<input type="file" id="in-bg" accept="image/*" multiple hidden></label>
-      <label class="t file" title="개발 담당에게 받은 교과 설정 파일(.json)로 버튼 종류·색을 바꿉니다">교과 설정 바꾸기<input type="file" id="in-profile" accept=".json" hidden></label>
+      <label class="t file" title="교재 설정 파일(.json)로 버튼 종류·색을 바꿉니다">교재 설정 바꾸기<input type="file" id="in-profile" accept=".json" hidden></label>
     </div>
   </details>
   <span id="status" class="status">준비됨</span>
@@ -1521,8 +1564,8 @@ function occupiedRects(pageIdx, except) {     // 이 쪽에 이미 있는 버튼
 /* 화면에 그리는 버튼 크기·색 (2026-12-16 나리님: 버튼이 작고 어두워 눈에 안 띔)
    저장하는 높이(size.h)는 그대로 두고 그릴 때만 키운다 — 글자 있는 버튼 1.3배, 글자 없는 아이콘 1.5배.
    교사 화면(viewer.js)도 같은 값을 쓴다. 색은 테마 색에 흰색을 섞어 밝게 + 흰 테두리 */
-const BTN_SCALE = { icon: 1.5, other: 1.3 };
-const btnScale = disp => disp === "icon" ? BTN_SCALE.icon : BTN_SCALE.other;
+const BTN_SCALE = { icon: 1.5, other: 1.3, image: 1.0 };
+const btnScale = disp => disp === "icon" ? BTN_SCALE.icon : disp === "image" ? BTN_SCALE.image : BTN_SCALE.other;
 const btnColor = c => `color-mix(in srgb, ${c} 62%, white)`;
 /* 크기 상속 3단 */
 function effSize(o) {
@@ -1533,7 +1576,7 @@ function effSize(o) {
 function effDisplay(o) {
   if (o.display) return o.display;
   const d = btnDef(o.buttonId) || {};
-  return d.defaultDisplay || "pill";
+  return d.defaultDisplay || (d.image ? "image" : "pill");
 }
 
 /* ---------------------------------------------------------------- 프로젝트 */
@@ -1923,12 +1966,20 @@ function objEl(o, pageIdx, pageH) {
   el.style.top = (o.at.y * 100) + "%";
   el.style.height = hpx + "px";
   el.style.fontSize = (hpx * 0.44) + "px";
-  el.style.background = btnColor(t.color); el.style.color = t.onColor || "#fff";
-  if (disp === "icon") el.style.width = hpx + "px";
-  if (sz.w != null) { el.style.width = (sz.w * 100) + "%"; el.classList.add("wrap"); el.style.height = "auto"; }
+  const isImg = disp === "image" && d.image;
+  if (isImg) {
+    el.classList.add("img");
+    el.style.width = (hpx * (d.imageAspect || 1)) + "px";
+  } else {
+    el.style.background = btnColor(t.color); el.style.color = t.onColor || "#fff";
+    if (disp === "icon") el.style.width = hpx + "px";
+    if (sz.w != null) { el.style.width = (sz.w * 100) + "%"; el.classList.add("wrap"); el.style.height = "auto"; }
+  }
   el.innerHTML =
-    (disp === "label" ? "" : iconSvg(d.icon)) +
-    (disp === "icon" ? "" : `<span class="lbl">${escapeHtml(o.label || d.label || "")}</span>`) +
+    (isImg
+      ? `<img class="bimg" src="${d.image}" alt="${escapeHtml(o.label || d.label || "")}" draggable="false">`
+      : (disp === "label" ? "" : iconSvg(d.icon)) +
+        (disp === "icon" ? "" : `<span class="lbl">${escapeHtml(o.label || d.label || "")}</span>`)) +
     (o.asset && o.asset.cmsCode ? `<span class="badge">CMS</span>` : "") +
     (!o.asset ? `<span class="badge warn">미연결</span>` : !o.asset.path ? `<span class="badge warn">파일 필요</span>` : "");
   const ai = aiMarkOf(pageIdx, o.id);
@@ -1994,11 +2045,19 @@ function globalEl(gb, pageH, pageIdx) {
   const hpx = sz.h * btnScale(disp) * pageH;
   el.style.left = (gb.at.x * 100) + "%"; el.style.top = (gb.at.y * 100) + "%";
   el.style.height = hpx + "px"; el.style.fontSize = (hpx * 0.44) + "px";
-  el.style.background = btnColor(t.color); el.style.color = t.onColor || "#fff";
-  if (disp === "icon") el.style.width = hpx + "px";
-  if (sz.w != null) { el.style.width = (sz.w * 100) + "%"; el.classList.add("wrap"); el.style.height = "auto"; }
-  el.innerHTML = (disp === "label" ? "" : iconSvg(d.icon)) +
-    (disp === "icon" ? "" : `<span class="lbl">${escapeHtml(gb.label || d.label || "")}</span>`) +
+  const isImg = disp === "image" && d.image;
+  if (isImg) {
+    el.classList.add("img");
+    el.style.width = (hpx * (d.imageAspect || 1)) + "px";
+  } else {
+    el.style.background = btnColor(t.color); el.style.color = t.onColor || "#fff";
+    if (disp === "icon") el.style.width = hpx + "px";
+    if (sz.w != null) { el.style.width = (sz.w * 100) + "%"; el.classList.add("wrap"); el.style.height = "auto"; }
+  }
+  el.innerHTML = (isImg
+      ? `<img class="bimg" src="${d.image}" alt="${escapeHtml(gb.label || d.label || "")}" draggable="false">`
+      : (disp === "label" ? "" : iconSvg(d.icon)) +
+        (disp === "icon" ? "" : `<span class="lbl">${escapeHtml(gb.label || d.label || "")}</span>`)) +
     `<span class="gtag" title="공통 버튼">공통</span>` +
     (hidden ? "" : !asset ? `<span class="badge warn">미연결</span>` : !asset.path ? `<span class="badge warn">파일 필요</span>` : asset.cmsCode ? `<span class="badge">CMS</span>` : "");
   el.title = hidden ? "공통 버튼 — 이 쪽에서는 숨김" : "공통 버튼 — 모든 쪽에서 같은 자리입니다. 자료 파일을 여기 놓으면 이 쪽에만 연결됩니다";
@@ -3542,7 +3601,7 @@ function openProjectText(t) {
   catch (_) { toast("파일을 읽지 못했습니다. 이북 생성기에서 「저장」으로 만든 .ebproj.json 파일인지 확인하세요. 저장 도중 끊겨 파일이 깨졌다면 다른 저장본을 여세요." + keep, true); return false; }
   if (!data || !data.book || !data.profile) {
     const why = data && data.bookId && data.pages ? "「배포용 파일로 내보내기」로 만든 book.json 입니다"
-      : data && data.buttons && data.themes ? "교과 설정 파일입니다 (더보기 → 교과 설정 바꾸기에서 씁니다)"
+      : data && data.buttons && data.themes ? "교재 설정 파일입니다 (더보기 → 교재 설정 바꾸기에서 씁니다)"
       : "이북 프로젝트 파일이 아닙니다";
     toast(`열 수 없습니다 — ${why}. 「저장」으로 만든 .ebproj.json 파일을 골라 주세요.` + keep, true);
     return false;
@@ -3791,17 +3850,17 @@ function bind() {
       /* 14 — 원인과 해결 방법을 알려 준다 */
       let p;
       try { p = JSON.parse(t); }
-      catch (_) { toast("고른 파일을 읽지 못했습니다. 개발 담당에게 받은 교과 설정 파일(.json)인지 확인하세요. 교과 설정은 바뀌지 않았습니다.", true); return; }
+      catch (_) { toast("고른 파일을 읽지 못했습니다. 교재 설정 파일(.json)인지 확인하세요. 교재 설정은 바뀌지 않았습니다.", true); return; }
       if (!p || !p.buttons || !p.themes || !p.profileId) {
         toast(p && p.book && p.profile
-          ? "이북 프로젝트 파일입니다 — 교과 설정이 아니라 「열기」로 여세요."
-          : "교과 설정 파일이 아닙니다 (버튼 목록이 없습니다). 개발 담당에게 받은 교과 설정 파일을 골라 주세요. 교과 설정은 바뀌지 않았습니다.", true);
+          ? "이북 프로젝트 파일입니다 — 교재 설정이 아니라 「열기」로 여세요."
+          : "교재 설정 파일이 아닙니다 (버튼 목록이 없습니다). 교재 설정 파일을 골라 주세요. 교재 설정은 바뀌지 않았습니다.", true);
         return;
       }
       pushUndo("프로파일 교체");
       S.profile = p; S.book.profileId = p.profileId; ensureGlobalIds(p); S.selG = null;
       renderAll();
-      setStatus(`교과 설정을 바꿨습니다: ${p.name} (버튼 ${p.buttons.length}종)`, "ok");
+      setStatus(`교재 설정을 바꿨습니다: ${p.name} (버튼 ${p.buttons.length}종)`, "ok");
     });
     e.target.value = "";
   };
@@ -4335,7 +4394,7 @@ function close() {
 /* ---------------------------------------------------------------- 렌더 */
 function render() {
   const box = W.el.querySelector(".wiz");
-  const steps = ["교과·제목", "지면 불러오기", "쪽번호·단원 확인"];
+  const steps = ["교재·제목", "지면 불러오기", "쪽번호·단원 확인"];
   box.innerHTML = `
     <div class="wiz-head">
       <h3>새 프로젝트 만들기</h3>
@@ -4367,7 +4426,7 @@ function refreshNext() {
   btn.disabled = !ok;
 }
 
-/* ① 교과·제목 */
+/* ① 교재·제목 */
 function step1(body) {
   const core = C();
   const warn = core.hasWork()
@@ -4376,9 +4435,9 @@ function step1(body) {
   body.innerHTML = `
     ${warn}
     <div class="wiz-field">
-      <label>교과 <span class="muted">버튼 종류·색·지면 유형이 교과마다 다릅니다</span></label>
+      <label>교재 <span class="muted">버튼 종류·색·지면 유형이 교재마다 다릅니다</span></label>
       <div class="wiz-profiles"></div>
-      <label class="t file sm">다른 교과 파일 불러오기<input type="file" accept=".json" hidden data-in="profile"></label>
+      <label class="t file sm">교재 파일 불러오기<input type="file" accept=".json" hidden data-in="profile"></label>
     </div>
     <div class="wiz-field">
       <label for="wiz-title">이북 제목</label>
@@ -4410,7 +4469,7 @@ function step1(body) {
         if (!p.buttons || !p.themes || !p.profileId) throw new Error();
         W.profiles.push(p);
         pickProfile(p);
-      } catch (_) { toastErr("고른 파일은 교과 설정 파일이 아닙니다. 개발 담당에게 받은 교과 설정 파일(.json)을 골라 주세요."); }
+      } catch (_) { toastErr("고른 파일은 교재 설정 파일이 아닙니다. 교재 설정 파일(.json)을 골라 주세요."); }
     });
   };
   const sv = body.querySelector("[data-act=save-cur]");
@@ -4907,7 +4966,7 @@ function open(opt) {
   if (V) close();
   const prof = window.DEFAULT_PROFILE;
   V = {
-    profile: C().clone(prof), profiles: [prof].concat(window.EXTRA_PROFILES || []),
+    profile: C().clone(prof), profiles: [prof].concat(window.EXTRA_PROFILES || []).concat(loadCustom()),
     title: "", titleTouched: false, pdf: null, docs: null, docsName: "",
     closable: !opt.launch || C().hasWork()
   };
@@ -4959,9 +5018,12 @@ function render() {
         ${C().hasWork() ? `<div class="wiz-warn st-warn">지금 열려 있는 「${esc(C().S.book.title)}」 작업은 새로 만들면 화면에서 사라집니다.
           <button class="t" data-act="save-cur">지금 작업 저장하기</button></div>` : ""}
         <div class="st-field">
-          <label>① 교과 <span class="muted">버튼 종류·색이 교과마다 다릅니다</span></label>
+          <label>① 교재 <span class="muted">버튼 종류·색이 교재마다 다릅니다</span></label>
           <div class="wiz-profiles st-profiles" data-p="profiles"></div>
-          <label class="t file sm">다른 교과 파일 불러오기<input type="file" accept=".json" hidden data-in="profile"></label>
+          <div class="st-prof-acts">
+            <button type="button" class="t sm" data-act="prof-add">＋ 교재 등록</button>
+            <label class="t file sm">교재 파일 불러오기<input type="file" accept=".json" hidden data-in="profile"></label>
+          </div>
         </div>
         <div class="st-field">
           <label>② 교과서 PDF</label>
@@ -5011,13 +5073,23 @@ function bind() {
   const cards = V.profiles.slice();
   if (!cards.some(p => p.profileId === V.profile.profileId)) cards.push(V.profile);
   cards.forEach(p => {
+    const wrap = document.createElement("div");
+    wrap.className = "st-cardwrap";
     const b = document.createElement("button");
     b.type = "button";
     b.className = "wiz-card" + (p.profileId === V.profile.profileId ? " on" : "");
     const chips = (p.themes || []).slice(0, 7).map(t => `<span class="sw" style="background:${t.color}"></span>`).join("");
-    b.innerHTML = `<b>${esc(p.name || p.profileId)}</b><span class="muted">버튼 ${(p.buttons || []).length}종 · 지면 유형 ${(p.pageTypes || []).length}가지</span><span class="sws">${chips}</span>`;
+    const custom = isCustom(p);
+    b.innerHTML = `<b>${esc(p.name || p.profileId)}</b>`
+      + `<span class="muted">${custom ? `<span class="st-tag">내 교재</span> ` : ""}버튼 ${(p.buttons || []).length}종 · 지면 유형 ${(p.pageTypes || []).length}가지</span><span class="sws">${chips}</span>`;
     b.onclick = () => { V.profile = C().clone(p); render(); };
-    list.appendChild(b);
+    const eye = document.createElement("button");
+    eye.type = "button"; eye.className = "st-eye"; eye.title = "이 교재의 버튼·색·지면 유형 보기";
+    eye.setAttribute("aria-label", `${p.name || p.profileId} 미리보기`);
+    eye.innerHTML = "👁";
+    eye.onclick = e => { e.stopPropagation(); openPreviewModal(p); };
+    wrap.appendChild(b); wrap.appendChild(eye);
+    list.appendChild(wrap);
   });
   q("[data-in=profile]").onchange = e => {
     const f = e.target.files[0]; if (!f) return;
@@ -5026,7 +5098,7 @@ function bind() {
         const p = JSON.parse(t);
         if (!p.buttons || !p.themes || !p.profileId) throw new Error();
         V.profiles.push(p); V.profile = C().clone(p); render();
-      } catch (_) { C().toast("고른 파일은 교과 설정 파일이 아닙니다. 개발 담당에게 받은 교과 설정 파일(.json)을 골라 주세요.", true); }
+      } catch (_) { C().toast("고른 파일은 교재 설정 파일이 아닙니다. 교재 설정 파일(.json)을 골라 주세요.", true); }
     });
   };
   q("[data-in=pdf]").onchange = e => {          // 폴더를 고르면 그 속 PDF 를 넣는다 (2026-12-17)
@@ -5049,6 +5121,7 @@ function bind() {
   const act = (k, f) => { const b = q(`[data-act=${k}]`); if (b) b.onclick = f; };
   act("go", go);
   act("close", close);
+  act("prof-add", () => openRegisterModal());
   act("docs-clear", () => { V.docs = null; V.docsName = ""; render(); });
   act("alt", () => { const v = V; window.EbookWizard.open({ after: () => { if (V === v) close(); } }); });
   act("open-file", () => C().openProject());          // 열리면 app.js 가 첫 화면을 닫는다
@@ -5176,6 +5249,194 @@ async function openRecent(r, btn) {
 function restoreTemp() {
   close();
   C().setStatus("임시 저장본으로 이어서 합니다 — 「저장」을 눌러 파일로 남기세요", "warn");
+}
+
+/* ---------------------------------------------------------------- 교재 등록·보기 (2026-12-17 나리님)
+   사용자가 json 을 직접 짜지 않는다 — 이름·버튼·색(또는 PNG)만 정하면 시스템이 교재 설정을 만든다.
+   보관: 이 브라우저(localStorage) + json 내보내기(다른 PC 이동·백업). 회사 PC 는 파일 쓰기가 막혀 이 방식. */
+const LS_CUSTOM = "ebook-profiles:custom";
+function loadCustom() {
+  try {
+    const a = JSON.parse(localStorage.getItem(LS_CUSTOM) || "[]");
+    return Array.isArray(a) ? a.filter(p => p && p.profileId && Array.isArray(p.buttons) && Array.isArray(p.themes)) : [];
+  } catch (_) { return []; }
+}
+function saveCustom(list) {
+  try { localStorage.setItem(LS_CUSTOM, JSON.stringify(list)); return true; } catch (_) { return false; }
+}
+function isCustom(p) { return /^custom-/.test((p && p.profileId) || ""); }
+function slug(v) { return String(v || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""); }
+
+/* PNG → data URL + 가로세로 비율(비율 유지로 지면에 올린다) */
+function readImage(file) {
+  return new Promise((ok, no) => {
+    if (!/^image\//.test(file.type)) { no(new Error("이미지 아님")); return; }
+    const r = new FileReader();
+    r.onload = () => {
+      const img = new Image();
+      img.onload = () => ok({ dataUrl: String(r.result), aspect: img.naturalWidth / img.naturalHeight || 1 });
+      img.onerror = () => no(new Error("이미지 로드 실패"));
+      img.src = String(r.result);
+    };
+    r.onerror = () => no(r.error);
+    r.readAsDataURL(file);
+  });
+}
+/* 등록 입력 → 올바른 교재 설정(schema v0.1) 자동 생성 */
+function buildProfile(reg) {
+  const pid = "custom-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  const themes = [], buttons = [], used = new Set();
+  reg.buttons.forEach((b, i) => {
+    let bid = slug(b.label) || ("btn" + (i + 1));
+    while (used.has(bid)) bid += "x";
+    used.add(bid);
+    if (b.mode === "image" && b.image) {
+      buttons.push({ id: bid, label: b.label || "버튼", themeId: "etc", assetKind: "etc", icon: "file",
+        image: b.image, imageAspect: b.aspect || 1, defaultDisplay: "image" });
+    } else {
+      const tid = "t" + (i + 1);
+      themes.push({ id: tid, label: b.label || "버튼", color: b.color || "#5A6472", onColor: "#FFFFFF" });
+      buttons.push({ id: bid, label: b.label || "버튼", themeId: tid, assetKind: "etc", icon: "file" });
+    }
+  });
+  themes.push({ id: "etc", label: "기타", color: "#5A6472", onColor: "#FFFFFF" });
+  return {
+    schemaVersion: "0.1", profileId: pid, name: reg.name || "새 교재",
+    defaultSize: { h: 0.028, w: null, lockAspect: false },
+    sizePresets: [{ id: "s", label: "작게", h: 0.021 }, { id: "m", label: "보통", h: 0.028 }, { id: "l", label: "크게", h: 0.038 }],
+    themes, buttons,
+    pageTypes: [{ id: "plain", label: "일반 지면", side: "any", buttonIds: [] }],
+    globalButtons: []
+  };
+}
+function exportProfile(p) {
+  const blob = new Blob([JSON.stringify(p, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = (p.name || p.profileId).replace(/[\\/:*?"<>|]+/g, "_") + ".json";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+/* 모달 틀 — 기존 .modal-back/.modal 스타일 재사용 */
+function modal(cls) {
+  const back = document.createElement("div");
+  back.className = "modal-back";
+  back.innerHTML = `<div class="modal ${cls || ""}"></div>`;
+  document.body.appendChild(back);
+  const api = { back, box: back.querySelector(".modal"), close: () => back.remove() };
+  back.addEventListener("mousedown", e => { if (e.target === back) api.close(); });
+  return api;
+}
+
+/* 보기 — 교재의 버튼·색·지면 유형을 읽기 전용으로 */
+function openPreviewModal(p) {
+  const themes = p.themes || [], buttons = p.buttons || [], pts = p.pageTypes || [];
+  const chip = b => {
+    const t = themes.find(x => x.id === b.themeId) || { color: "#5A6472", onColor: "#fff" };
+    return b.image
+      ? `<span class="pv-b pv-img"><img src="${b.image}" alt="${esc(b.label)}"><em>${esc(b.label)}</em></span>`
+      : `<span class="pv-b" style="background:${t.color};color:${t.onColor || "#fff"}">${esc(b.label)}</span>`;
+  };
+  const m = modal("ms wide st-prof-modal");
+  m.box.innerHTML = `
+    <h3>${esc(p.name || p.profileId)}</h3>
+    <p>이 교재의 버튼 종류·색·지면 유형입니다. 보기 전용입니다.</p>
+    <h4>버튼 ${buttons.length}종</h4>
+    <div class="pv-btns">${buttons.map(chip).join("") || `<span class="muted">없음</span>`}</div>
+    <h4>색 ${themes.length}가지</h4>
+    <div class="pv-sws">${themes.map(t => `<span class="pv-sw"><i style="background:${t.color}"></i>${esc(t.label)}</span>`).join("")}</div>
+    <h4>지면 유형 ${pts.length}가지</h4>
+    <div class="pv-pts">${pts.map(pt => `<span class="pv-pt">${esc(pt.label)}${pt.buttonIds && pt.buttonIds.length ? ` <em>(버튼 ${pt.buttonIds.length})</em>` : ""}</span>`).join("")}</div>
+    <div class="foot">
+      ${isCustom(p) ? `<button class="t" data-x="del">이 교재 지우기</button>` : ""}
+      <span class="grow"></span>
+      <button class="t" data-x="export">json 내보내기</button>
+      <button class="t primary" data-x="close">닫기</button>
+    </div>`;
+  m.box.querySelector("[data-x=close]").onclick = m.close;
+  m.box.querySelector("[data-x=export]").onclick = () => exportProfile(p);
+  const del = m.box.querySelector("[data-x=del]");
+  if (del) del.onclick = () => {
+    if (!confirm(`「${p.name}」 교재를 이 브라우저에서 지웁니다. (내보낸 json 파일은 그대로 남습니다)`)) return;
+    saveCustom(loadCustom().filter(x => x.profileId !== p.profileId));
+    V.profiles = V.profiles.filter(x => x.profileId !== p.profileId);
+    if (V.profile.profileId === p.profileId) V.profile = C().clone(window.DEFAULT_PROFILE);
+    m.close(); render();
+  };
+}
+
+/* 등록 — 이름·버튼(이름+색 또는 PNG) → 교재 설정 생성 */
+function openRegisterModal() {
+  const reg = { name: "", buttons: [{ label: "", mode: "color", color: "#2F55E0", image: null, aspect: 1 }] };
+  const m = modal("ms wide st-reg-modal");
+  draw();
+  function rowHtml(b, i) {
+    return `<div class="rg-row" data-i="${i}">
+      <input type="text" class="rg-lbl" value="${esc(b.label)}" placeholder="버튼 이름 (예: 수업 PPT)" maxlength="20">
+      <span class="rg-mode">
+        <label><input type="radio" name="rg-m-${i}" value="color" ${b.mode !== "image" ? "checked" : ""}>색</label>
+        <label><input type="radio" name="rg-m-${i}" value="image" ${b.mode === "image" ? "checked" : ""}>이미지</label>
+      </span>
+      <span class="rg-detail">${b.mode === "image"
+        ? (b.image ? `<img class="rg-thumb" src="${b.image}" alt=""><button type="button" class="t xs rg-imgpick">바꾸기</button>`
+                   : `<button type="button" class="t xs rg-imgpick">PNG 고르기</button>`)
+        : `<input type="color" class="rg-color" value="${b.color || "#2F55E0"}">`}</span>
+      <button type="button" class="t xs rg-del" title="이 버튼 지우기" ${reg.buttons.length <= 1 ? "disabled" : ""}>✕</button>
+    </div>`;
+  }
+  function draw() {
+    m.box.innerHTML = `
+      <h3>교재 등록</h3>
+      <p>교과서든 참고서든 이름과 버튼을 정하면 교재 설정을 자동으로 만듭니다(json 을 직접 짜지 않습니다). 지면 유형은 '일반 지면' 하나로 시작합니다.</p>
+      <div class="rg-field"><label>교재 이름</label>
+        <input type="text" id="rg-name" value="${esc(reg.name)}" placeholder="예: 미래엔 중학 과학2, OO 참고서" maxlength="40"></div>
+      <h4>버튼 종류 <span class="muted">이미지 버튼은 작게(높이 100px 안팎) 쓰세요 — 브라우저 저장 공간을 함께 씁니다</span></h4>
+      <div class="rg-rows">${reg.buttons.map(rowHtml).join("")}</div>
+      <button type="button" class="t sm" id="rg-addbtn">＋ 버튼 추가</button>
+      <div class="foot">
+        <span class="grow"></span>
+        <button type="button" class="t" data-x="cancel">취소</button>
+        <button type="button" class="t primary" data-x="save">저장</button>
+      </div>`;
+    bindReg();
+  }
+  function bindReg() {
+    const q = s => m.box.querySelector(s);
+    q("#rg-name").oninput = e => reg.name = e.target.value;
+    q("#rg-addbtn").onclick = () => { reg.buttons.push({ label: "", mode: "color", color: "#2F55E0", image: null, aspect: 1 }); draw(); };
+    m.box.querySelectorAll(".rg-row").forEach(row => {
+      const i = +row.dataset.i;
+      row.querySelector(".rg-lbl").oninput = e => reg.buttons[i].label = e.target.value;
+      row.querySelectorAll("input[type=radio]").forEach(r => r.onchange = () => { reg.buttons[i].mode = r.value; draw(); });
+      const col = row.querySelector(".rg-color"); if (col) col.oninput = e => reg.buttons[i].color = e.target.value;
+      const pick = row.querySelector(".rg-imgpick"); if (pick) pick.onclick = () => pickImage(i);
+      const del = row.querySelector(".rg-del"); if (del) del.onclick = () => { reg.buttons.splice(i, 1); draw(); };
+    });
+    q("[data-x=cancel]").onclick = m.close;
+    q("[data-x=save]").onclick = save;
+  }
+  function pickImage(i) {
+    const inp = document.createElement("input");
+    inp.type = "file"; inp.accept = "image/png,image/*";
+    inp.onchange = () => {
+      const f = inp.files[0]; if (!f) return;
+      readImage(f).then(r => { reg.buttons[i].mode = "image"; reg.buttons[i].image = r.dataUrl; reg.buttons[i].aspect = r.aspect; draw(); })
+        .catch(() => C().toast("이미지를 읽지 못했습니다. PNG 파일인지 확인하세요.", true));
+    };
+    inp.click();
+  }
+  function save() {
+    if (!reg.name.trim()) { C().toast("교재 이름을 적어 주세요.", true); return; }
+    const named = reg.buttons.filter(b => b.label.trim() || (b.mode === "image" && b.image));
+    if (!named.length) { C().toast("버튼을 하나 이상 만들어 주세요.", true); return; }
+    reg.buttons = named;
+    const p = buildProfile(reg);
+    const ok = saveCustom(loadCustom().filter(x => x.name !== p.name).concat([p]));
+    V.profiles.push(p); V.profile = C().clone(p);
+    m.close(); render();
+    if (ok) C().toast(`「${p.name}」 교재를 등록했습니다.`);
+    else C().toast(`「${p.name}」 교재를 이번 작업에는 등록했지만, 브라우저 저장 공간이 부족해 영구 저장은 못 했습니다 — json 내보내기로 백업하세요.`, true);
+  }
 }
 
 window.EbookStart = { open, close, remember, _listRecent: listRecent, _forget: forget, get _state() { return V; } };

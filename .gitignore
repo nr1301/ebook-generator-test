@@ -4,3 +4,6 @@
 books/
 node_modules/
 tests/out/
+
+# 시연용 샘플 프로젝트는 예외(ignore 하지 않음)
+!sample/proj.ebproj.json

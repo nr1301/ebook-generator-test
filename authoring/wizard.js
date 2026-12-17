@@ -160,7 +160,7 @@ function close() {
 /* ---------------------------------------------------------------- 렌더 */
 function render() {
   const box = W.el.querySelector(".wiz");
-  const steps = ["교과·제목", "지면 불러오기", "쪽번호·단원 확인"];
+  const steps = ["교재·제목", "지면 불러오기", "쪽번호·단원 확인"];
   box.innerHTML = `
     <div class="wiz-head">
       <h3>새 프로젝트 만들기</h3>
@@ -192,7 +192,7 @@ function refreshNext() {
   btn.disabled = !ok;
 }
 
-/* ① 교과·제목 */
+/* ① 교재·제목 */
 function step1(body) {
   const core = C();
   const warn = core.hasWork()
@@ -201,9 +201,9 @@ function step1(body) {
   body.innerHTML = `
     ${warn}
     <div class="wiz-field">
-      <label>교과 <span class="muted">버튼 종류·색·지면 유형이 교과마다 다릅니다</span></label>
+      <label>교재 <span class="muted">버튼 종류·색·지면 유형이 교재마다 다릅니다</span></label>
       <div class="wiz-profiles"></div>
-      <label class="t file sm">다른 교과 파일 불러오기<input type="file" accept=".json" hidden data-in="profile"></label>
+      <label class="t file sm">교재 파일 불러오기<input type="file" accept=".json" hidden data-in="profile"></label>
     </div>
     <div class="wiz-field">
       <label for="wiz-title">이북 제목</label>
@@ -235,7 +235,7 @@ function step1(body) {
         if (!p.buttons || !p.themes || !p.profileId) throw new Error();
         W.profiles.push(p);
         pickProfile(p);
-      } catch (_) { toastErr("고른 파일은 교과 설정 파일이 아닙니다. 개발 담당에게 받은 교과 설정 파일(.json)을 골라 주세요."); }
+      } catch (_) { toastErr("고른 파일은 교재 설정 파일이 아닙니다. 교재 설정 파일(.json)을 골라 주세요."); }
     });
   };
   const sv = body.querySelector("[data-act=save-cur]");

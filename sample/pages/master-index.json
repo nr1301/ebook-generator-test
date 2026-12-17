@@ -1,0 +1,60 @@
+{
+  "source": "샘플 교과서.pdf",
+  "settings": {
+    "quality": 72,
+    "longEdge": 3000,
+    "thumbQuality": 60,
+    "zoomScale": 2,
+    "converter": "browser-pdfjs"
+  },
+  "pages": {
+    "0": {
+      "pdfPage": 1,
+      "hash": "726c2a62cd11be60",
+      "basePx": "2292x3000",
+      "zoom": null
+    },
+    "1": {
+      "pdfPage": 2,
+      "hash": "9dbf25b009bf499f",
+      "basePx": "2292x3000",
+      "zoom": null
+    },
+    "2": {
+      "pdfPage": 3,
+      "hash": "b4957372320d698a",
+      "basePx": "2292x3000",
+      "zoom": null
+    },
+    "3": {
+      "pdfPage": 4,
+      "hash": "5c9f31d298eadb0f",
+      "basePx": "2292x3000",
+      "zoom": null
+    },
+    "4": {
+      "pdfPage": 5,
+      "hash": "79cb14d1e0916db9",
+      "basePx": "2292x3000",
+      "zoom": null
+    },
+    "5": {
+      "pdfPage": 6,
+      "hash": "669a1e15931b8793",
+      "basePx": "2292x3000",
+      "zoom": null
+    },
+    "6": {
+      "pdfPage": 7,
+      "hash": "6cb40d734b5f8085",
+      "basePx": "2292x3000",
+      "zoom": null
+    },
+    "7": {
+      "pdfPage": 8,
+      "hash": "cf47b8089f914a63",
+      "basePx": "2292x3000",
+      "zoom": null
+    }
+  }
+}

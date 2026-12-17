@@ -52,6 +52,8 @@ button,input,select{font:inherit;color:inherit}
 .btn:hover,.btn:focus-visible{transform:translateY(-1px) scale(1.04);box-shadow:0 4px 12px rgba(0,0,0,.28);outline:none}
 .btn.wrap{white-space:normal;border-radius:12px;padding:.35em .6em;text-align:center;display:inline-block}
 .btn.d-icon{padding:0;justify-content:center;border-radius:50%}
+.btn.img{background:none!important;border:none;box-shadow:none;padding:0;border-radius:0}
+.btn.img .bimg{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none}
 .btn .ico{width:1.05em;height:1.05em;flex:0 0 auto}
 .btn .lbl{overflow:hidden;text-overflow:ellipsis}
 .btn.opening{animation:pulse .8s infinite}
@@ -1096,8 +1098,8 @@ function toast(msg, ms) {
 const btnDef = id => (V.profile.buttons || []).find(b => b.id === id) || {};
 const theme = id => (V.profile.themes || []).find(t => t.id === id) || { color: "#5A6472", onColor: "#fff" };
 /* 그리는 버튼 크기·색 — 저작기(app.js BTN_SCALE)와 같은 값. 글자 있는 버튼 1.3배, 아이콘만 1.5배, 밝은 색 (2026-12-16 나리님) */
-const BTN_SCALE = { icon: 1.5, other: 1.3 };
-const btnScale = disp => disp === "icon" ? BTN_SCALE.icon : BTN_SCALE.other;
+const BTN_SCALE = { icon: 1.5, other: 1.3, image: 1.0 };
+const btnScale = disp => disp === "icon" ? BTN_SCALE.icon : disp === "image" ? BTN_SCALE.image : BTN_SCALE.other;
 const btnColor = c => `color-mix(in srgb, ${c} 62%, white)`;
 function effSize(o) {
   const d = btnDef(o.buttonId);
@@ -1368,18 +1370,26 @@ function render() {
 
 function btnEl(b, pageH, idx) {
   const d = btnDef(b.buttonId), t = theme(d.themeId), sz = effSize(b);
-  const disp = b.display || d.defaultDisplay || "pill";
+  const disp = b.display || d.defaultDisplay || (d.image ? "image" : "pill");
   const el = document.createElement("button");
   el.type = "button";
   el.className = "btn d-" + disp;
   const hpx = sz.h * btnScale(disp) * pageH;
   el.style.left = (b.at.x * 100) + "%"; el.style.top = (b.at.y * 100) + "%";
   el.style.height = hpx + "px"; el.style.fontSize = (hpx * 0.44) + "px";
-  el.style.background = btnColor(t.color); el.style.color = t.onColor || "#fff";
-  if (disp === "icon") el.style.width = hpx + "px";
-  if (sz.w != null) { el.style.width = (sz.w * 100) + "%"; el.classList.add("wrap"); el.style.height = "auto"; }
   const label = b.label || d.label || "자료";
-  el.innerHTML = (disp === "label" ? "" : icon(d.icon)) + (disp === "icon" ? "" : `<span class="lbl">${esc(label)}</span>`);
+  const isImg = disp === "image" && d.image;
+  if (isImg) {
+    el.classList.add("img");
+    el.style.width = (hpx * (d.imageAspect || 1)) + "px";
+  } else {
+    el.style.background = btnColor(t.color); el.style.color = t.onColor || "#fff";
+    if (disp === "icon") el.style.width = hpx + "px";
+    if (sz.w != null) { el.style.width = (sz.w * 100) + "%"; el.classList.add("wrap"); el.style.height = "auto"; }
+  }
+  el.innerHTML = isImg
+    ? `<img class="bimg" src="${d.image}" alt="${esc(label)}" draggable="false">`
+    : (disp === "label" ? "" : icon(d.icon)) + (disp === "icon" ? "" : `<span class="lbl">${esc(label)}</span>`);
   el.title = label; el.setAttribute("aria-label", label);
   el.addEventListener("click", e => { e.stopPropagation(); openButton(b, el); });
   return el;

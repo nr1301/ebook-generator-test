@@ -37,6 +37,8 @@ button,input,select{font:inherit;color:inherit}
 .btn:hover,.btn:focus-visible{transform:translateY(-1px) scale(1.04);box-shadow:0 4px 12px rgba(0,0,0,.28);outline:none}
 .btn.wrap{white-space:normal;border-radius:12px;padding:.35em .6em;text-align:center;display:inline-block}
 .btn.d-icon{padding:0;justify-content:center;border-radius:50%}
+.btn.img{background:none!important;border:none;box-shadow:none;padding:0;border-radius:0}
+.btn.img .bimg{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none}
 .btn .ico{width:1.05em;height:1.05em;flex:0 0 auto}
 .btn .lbl{overflow:hidden;text-overflow:ellipsis}
 .btn.opening{animation:pulse .8s infinite}

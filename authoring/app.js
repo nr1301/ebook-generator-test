@@ -132,8 +132,8 @@ function occupiedRects(pageIdx, except) {     // 이 쪽에 이미 있는 버튼
 /* 화면에 그리는 버튼 크기·색 (2026-12-16 나리님: 버튼이 작고 어두워 눈에 안 띔)
    저장하는 높이(size.h)는 그대로 두고 그릴 때만 키운다 — 글자 있는 버튼 1.3배, 글자 없는 아이콘 1.5배.
    교사 화면(viewer.js)도 같은 값을 쓴다. 색은 테마 색에 흰색을 섞어 밝게 + 흰 테두리 */
-const BTN_SCALE = { icon: 1.5, other: 1.3 };
-const btnScale = disp => disp === "icon" ? BTN_SCALE.icon : BTN_SCALE.other;
+const BTN_SCALE = { icon: 1.5, other: 1.3, image: 1.0 };
+const btnScale = disp => disp === "icon" ? BTN_SCALE.icon : disp === "image" ? BTN_SCALE.image : BTN_SCALE.other;
 const btnColor = c => `color-mix(in srgb, ${c} 62%, white)`;
 /* 크기 상속 3단 */
 function effSize(o) {
@@ -144,7 +144,7 @@ function effSize(o) {
 function effDisplay(o) {
   if (o.display) return o.display;
   const d = btnDef(o.buttonId) || {};
-  return d.defaultDisplay || "pill";
+  return d.defaultDisplay || (d.image ? "image" : "pill");
 }
 
 /* ---------------------------------------------------------------- 프로젝트 */
@@ -534,12 +534,20 @@ function objEl(o, pageIdx, pageH) {
   el.style.top = (o.at.y * 100) + "%";
   el.style.height = hpx + "px";
   el.style.fontSize = (hpx * 0.44) + "px";
-  el.style.background = btnColor(t.color); el.style.color = t.onColor || "#fff";
-  if (disp === "icon") el.style.width = hpx + "px";
-  if (sz.w != null) { el.style.width = (sz.w * 100) + "%"; el.classList.add("wrap"); el.style.height = "auto"; }
+  const isImg = disp === "image" && d.image;
+  if (isImg) {
+    el.classList.add("img");
+    el.style.width = (hpx * (d.imageAspect || 1)) + "px";
+  } else {
+    el.style.background = btnColor(t.color); el.style.color = t.onColor || "#fff";
+    if (disp === "icon") el.style.width = hpx + "px";
+    if (sz.w != null) { el.style.width = (sz.w * 100) + "%"; el.classList.add("wrap"); el.style.height = "auto"; }
+  }
   el.innerHTML =
-    (disp === "label" ? "" : iconSvg(d.icon)) +
-    (disp === "icon" ? "" : `<span class="lbl">${escapeHtml(o.label || d.label || "")}</span>`) +
+    (isImg
+      ? `<img class="bimg" src="${d.image}" alt="${escapeHtml(o.label || d.label || "")}" draggable="false">`
+      : (disp === "label" ? "" : iconSvg(d.icon)) +
+        (disp === "icon" ? "" : `<span class="lbl">${escapeHtml(o.label || d.label || "")}</span>`)) +
     (o.asset && o.asset.cmsCode ? `<span class="badge">CMS</span>` : "") +
     (!o.asset ? `<span class="badge warn">미연결</span>` : !o.asset.path ? `<span class="badge warn">파일 필요</span>` : "");
   const ai = aiMarkOf(pageIdx, o.id);
@@ -605,11 +613,19 @@ function globalEl(gb, pageH, pageIdx) {
   const hpx = sz.h * btnScale(disp) * pageH;
   el.style.left = (gb.at.x * 100) + "%"; el.style.top = (gb.at.y * 100) + "%";
   el.style.height = hpx + "px"; el.style.fontSize = (hpx * 0.44) + "px";
-  el.style.background = btnColor(t.color); el.style.color = t.onColor || "#fff";
-  if (disp === "icon") el.style.width = hpx + "px";
-  if (sz.w != null) { el.style.width = (sz.w * 100) + "%"; el.classList.add("wrap"); el.style.height = "auto"; }
-  el.innerHTML = (disp === "label" ? "" : iconSvg(d.icon)) +
-    (disp === "icon" ? "" : `<span class="lbl">${escapeHtml(gb.label || d.label || "")}</span>`) +
+  const isImg = disp === "image" && d.image;
+  if (isImg) {
+    el.classList.add("img");
+    el.style.width = (hpx * (d.imageAspect || 1)) + "px";
+  } else {
+    el.style.background = btnColor(t.color); el.style.color = t.onColor || "#fff";
+    if (disp === "icon") el.style.width = hpx + "px";
+    if (sz.w != null) { el.style.width = (sz.w * 100) + "%"; el.classList.add("wrap"); el.style.height = "auto"; }
+  }
+  el.innerHTML = (isImg
+      ? `<img class="bimg" src="${d.image}" alt="${escapeHtml(gb.label || d.label || "")}" draggable="false">`
+      : (disp === "label" ? "" : iconSvg(d.icon)) +
+        (disp === "icon" ? "" : `<span class="lbl">${escapeHtml(gb.label || d.label || "")}</span>`)) +
     `<span class="gtag" title="공통 버튼">공통</span>` +
     (hidden ? "" : !asset ? `<span class="badge warn">미연결</span>` : !asset.path ? `<span class="badge warn">파일 필요</span>` : asset.cmsCode ? `<span class="badge">CMS</span>` : "");
   el.title = hidden ? "공통 버튼 — 이 쪽에서는 숨김" : "공통 버튼 — 모든 쪽에서 같은 자리입니다. 자료 파일을 여기 놓으면 이 쪽에만 연결됩니다";
@@ -2153,7 +2169,7 @@ function openProjectText(t) {
   catch (_) { toast("파일을 읽지 못했습니다. 이북 생성기에서 「저장」으로 만든 .ebproj.json 파일인지 확인하세요. 저장 도중 끊겨 파일이 깨졌다면 다른 저장본을 여세요." + keep, true); return false; }
   if (!data || !data.book || !data.profile) {
     const why = data && data.bookId && data.pages ? "「배포용 파일로 내보내기」로 만든 book.json 입니다"
-      : data && data.buttons && data.themes ? "교과 설정 파일입니다 (더보기 → 교과 설정 바꾸기에서 씁니다)"
+      : data && data.buttons && data.themes ? "교재 설정 파일입니다 (더보기 → 교재 설정 바꾸기에서 씁니다)"
       : "이북 프로젝트 파일이 아닙니다";
     toast(`열 수 없습니다 — ${why}. 「저장」으로 만든 .ebproj.json 파일을 골라 주세요.` + keep, true);
     return false;
@@ -2402,17 +2418,17 @@ function bind() {
       /* 14 — 원인과 해결 방법을 알려 준다 */
       let p;
       try { p = JSON.parse(t); }
-      catch (_) { toast("고른 파일을 읽지 못했습니다. 개발 담당에게 받은 교과 설정 파일(.json)인지 확인하세요. 교과 설정은 바뀌지 않았습니다.", true); return; }
+      catch (_) { toast("고른 파일을 읽지 못했습니다. 교재 설정 파일(.json)인지 확인하세요. 교재 설정은 바뀌지 않았습니다.", true); return; }
       if (!p || !p.buttons || !p.themes || !p.profileId) {
         toast(p && p.book && p.profile
-          ? "이북 프로젝트 파일입니다 — 교과 설정이 아니라 「열기」로 여세요."
-          : "교과 설정 파일이 아닙니다 (버튼 목록이 없습니다). 개발 담당에게 받은 교과 설정 파일을 골라 주세요. 교과 설정은 바뀌지 않았습니다.", true);
+          ? "이북 프로젝트 파일입니다 — 교재 설정이 아니라 「열기」로 여세요."
+          : "교재 설정 파일이 아닙니다 (버튼 목록이 없습니다). 교재 설정 파일을 골라 주세요. 교재 설정은 바뀌지 않았습니다.", true);
         return;
       }
       pushUndo("프로파일 교체");
       S.profile = p; S.book.profileId = p.profileId; ensureGlobalIds(p); S.selG = null;
       renderAll();
-      setStatus(`교과 설정을 바꿨습니다: ${p.name} (버튼 ${p.buttons.length}종)`, "ok");
+      setStatus(`교재 설정을 바꿨습니다: ${p.name} (버튼 ${p.buttons.length}종)`, "ok");
     });
     e.target.value = "";
   };
